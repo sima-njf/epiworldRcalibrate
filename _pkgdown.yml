@@ -1,37 +1,97 @@
 url: https://sima-njf.github.io/epiworldRcalibrate/
+
 template:
   bootstrap: 5
+  light-switch: true
   bslib:
-    preset: bootstrap
+    primary: "#be0000"
+    secondary: "#52514e"
+    navbar-bg: "#890000"
+    link-color: "#a30000"
+    border-radius: 0.5rem
+    base_font: {google: {family: "Source Sans 3", local: false}}
+    heading_font: {google: {family: "Source Sans 3", wght: 600, local: false}}
+    code_font: {google: {family: "JetBrains Mono", local: false}}
+    font-size-base: 1.05rem
+    code-color: "#8a1c1c"
+  includes:
+    in_header: |
+      <style>
+        .navbar { box-shadow: 0 2px 6px rgba(0,0,0,.15); }
+        .navbar .navbar-brand, .navbar .nav-link { color: #fff !important; }
+        .navbar .nav-link:hover { color: #ffd27a !important; }
+        .navbar .version, .navbar .nav-text, .navbar small { color: #f6caca !important; }
+        code, pre, kbd { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
+        pre { font-size: .88rem; }
+        main h1, main h2 { color: var(--bs-emphasis-color); }
+        main h2 { border-bottom: 1px solid var(--bs-border-color); padding-bottom: .25rem; margin-top: 2rem; }
+        main table { font-size: .95rem; }
+        main table th { background: rgba(190,0,0,.07); }
+        main table td code { white-space: nowrap; }
+        main img { border-radius: .4rem; }
+        .template-home .page-header img.logo { width: 150px; }
+        .template-article .contents img, .template-home .contents img { box-shadow: 0 1px 6px rgba(0,0,0,.12); }
+        pre { border-left: 3px solid #be0000; }
+        @media (max-width: 576px) { .page-header h1 { font-size: 1.55rem; overflow-wrap: normal; } .page-header img.logo, .template-home .page-header img.logo { width: 92px; } }
+      </style>
+
 build:
   new_process: false
-articles: false
+
 navbar:
-  title: "epiworldRcalibrate"
-  left:
-    - text: "Get Started"
-      href: articles/Installation_guide.html
-    - text: "Articles"
+  type: dark
+  structure:
+    left: [getstarted, articles, reference, news]
+    right: [search, paper, github, lightswitch]
+  components:
+    getstarted:
+      text: Get started
+      href: articles/calibrating-windows.html
+    articles:
+      text: Articles
       menu:
-        - text: "Installation Guide"
-          href: articles/Installation_guide.html
-        - text: "Introduction to Calibration"
-          href: articles/Introduction_to_LSTM_Calibration.html
-        - text: "Real Data Example"
-          href: articles/Real_data_example.html
-        - text: "ABC + BiLSTM Calibration"
-          href: articles/ABC_LSTM_Comparison.html
-    - text: "Reference"
-      href: reference/index.html
-  right:
-    - icon: fab fa-github
-      href: "https://github.com/sima-njf/epiworldRcalibrate"
-      aria-label: "GitHub"
+        - text: "1. Calibrating a window: DeepIMC and the standard methods"
+          href: articles/calibrating-windows.html
+        - text: "2. Real curves: smoothing, splitting, recovering the curve"
+          href: articles/real-curves.html
+        - text: "3. Interventions: where the curve changed, and without the measure"
+          href: articles/interventions.html
+    paper:
+      icon: fa-file-lines
+      text: Paper
+      href: https://doi.org/10.48550/arXiv.2509.07013
+      aria-label: The paper on arXiv
+    github:
+      icon: fa-github
+      href: https://github.com/sima-njf/epiworldRcalibrate
+      aria-label: GitHub
+
 home:
-  title: "BiLSTM Parameter Calibration for epiworldR"
+  title: "epiworldRcalibrate: calibrate agent-based epidemic models in seconds"
   description: >
-    Fast, deep-learning-based calibration of SIR model parameters
-    using Approximate Bayesian Computation (ABC) and BiLSTM neural networks.
+    DeepIMC, a trained neural network that calibrates SEIR and SIR agent-based
+    models from daily counts in under a second, with ABC-SMC, ABC-MCMC,
+    differential evolution and Nelder-Mead, whole-curve splitting and
+    interventions.
+  sidebar:
+    structure: [links, license, citation, authors, dev]
+  links:
+    - text: Read the paper (arXiv)
+      href: https://doi.org/10.48550/arXiv.2509.07013
+    - text: epiworldR
+      href: https://github.com/UofUEpiBio/epiworldR
+
+articles:
+  - title: Guides
+    navbar: ~
+    desc: >
+      Three guides, from one window of simulated data to real curves and
+      interventions. Read them in this order.
+    contents:
+      - calibrating-windows
+      - real-curves
+      - interventions
+
 authors:
   "Sima Najafzadehkhoei":
     href: "https://github.com/sima-njf"
@@ -41,6 +101,7 @@ authors:
     href: "https://github.com/JakeWags"
   "Bernardo Modenesi":
     href: "https://github.com/modenesi"
+
 footer:
   structure:
     left: [developed_by, built_with]
@@ -54,3 +115,79 @@ footer:
       [Bernardo Modenesi](https://github.com/bmodenesi).
     built_with: "Built with [pkgdown](https://pkgdown.r-lib.org/)"
     package: "epiworldRcalibrate"
+
+reference:
+  - title: "Calibrate a window"
+    desc: "DeepIMC and the four standard methods, for the SEIR and SIR models."
+    contents:
+      - calibrate_window
+      - plot.window_fit
+      - known_values
+      - window_calibrator
+      - window_baselines
+      - calibrate
+      - calibration_estimate
+  - title: "Whole curves: smoothing, splitting, recovering"
+    desc: "Calibrate a whole real curve, with or without smoothing and splitting, and check the result."
+    contents:
+      - calibrate_curve
+      - split_curve
+      - smooth_cases
+      - recover_curve
+  - title: "Interventions"
+    desc: "Where the curve changed after a known measure, and the epidemic without it."
+    contents:
+      - find_intervention
+      - intervention_effect
+      - plot.intervention_effect
+  - title: "Predictions and scores"
+    desc: "Bands of daily cases from a fit, how well they match the counts, and comparisons of methods."
+    contents:
+      - predict_cases
+      - score_band
+      - interval_score
+      - compare_methods
+      - plot_bands
+      - plot_comparison
+      - plot_estimates
+      - plot_ptran_crate
+  - title: "Data"
+    desc: "Real epidemic curves and the dates of their measures; load them with data()."
+    contents:
+      - outbreak_data
+      - covid_waves_2020
+      - interventions
+      - disease_parameters
+      - flu_baltimore_1918
+      - covid_utah
+      - admissions_utah
+      - covid_us_states
+      - real_data_waves
+      - wave_data
+      - real_data_windows
+  - title: "Train your own DeepIMC networks"
+    desc: "Simulate training data and train or tune networks for other ranges or models."
+    contents:
+      - simulate_window_data
+      - train_window_calibrator
+      - tune_window_calibrator
+  - title: "General interface for other models and methods"
+    desc: "Simulators, training data, calibrators and comparisons for any model."
+    contents:
+      - new_simulator
+      - sir_simulator
+      - seir_simulator
+      - simulate_training_data
+      - simulate_from_parameters
+      - generate_sir_training_data
+      - generate_seir_training_data
+      - new_training_data
+      - read_training_data
+      - save_training_data
+      - bilstm_calibrator
+      - train_bilstm_calibrator
+      - pretrained_sir_calibrator
+      - make_calibrator
+      - baseline_calibrators
+      - compare_calibrators
+      - epidemic_summary

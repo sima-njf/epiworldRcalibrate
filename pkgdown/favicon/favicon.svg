@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 278" width="240" height="278" role="img" aria-label="epiworldRcalibrate logo"><metadata><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/"><rdf:Description><dc:creator>RealFaviconGenerator</dc:creator><dc:source>https://realfavicongenerator.net</dc:source></rdf:Description></rdf:RDF></metadata><defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#be0000"></stop>
+      <stop offset="1" stop-color="#6e0000"></stop>
+    </linearGradient>
+    <clipPath id="hex">
+      <polygon points="120,4 236,71 236,207 120,274 4,207 4,71"></polygon>
+    </clipPath>
+  </defs><polygon points="120,4 236,71 236,207 120,274 4,207 4,71" fill="url(#bg)" stroke="#4a0000" stroke-width="6" stroke-linejoin="round"></polygon><g clip-path="url(#hex)">
+    <!-- 95% band of the calibrated model -->
+    <path d="M30,168 C62,166 78,148 96,112 C108,88 116,70 124,70 C134,70 146,96 160,124 C176,152 196,164 214,167 L214,176 C192,174 172,166 156,142 C142,120 134,100 124,100 C116,100 108,118 98,138 C84,162 62,174 30,176 Z" fill="#ffffff" fill-opacity="0.22"></path>
+    <!-- model curve -->
+    <path d="M30,172 C62,170 80,152 98,122 C110,100 117,84 124,84 C133,84 144,106 158,132 C173,158 194,170 214,171" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round"></path>
+    <!-- observed daily counts -->
+    <g fill="#ffd27a">
+      <circle cx="42" cy="170" r="3.6"></circle><circle cx="56" cy="166" r="3.6"></circle><circle cx="70" cy="158" r="3.6"></circle>
+      <circle cx="82" cy="146" r="3.6"></circle><circle cx="94" cy="128" r="3.6"></circle><circle cx="104" cy="112" r="3.6"></circle>
+      <circle cx="114" cy="92" r="3.6"></circle><circle cx="124" cy="80" r="3.6"></circle><circle cx="134" cy="92" r="3.6"></circle>
+      <circle cx="146" cy="106" r="3.6"></circle><circle cx="158" cy="128" r="3.6"></circle><circle cx="170" cy="146" r="3.6"></circle>
+      <circle cx="184" cy="160" r="3.6"></circle><circle cx="198" cy="166" r="3.6"></circle>
+    </g>
+  </g><text x="120" y="212" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="19" fill="#ffffff" fill-opacity="0.85">epiworldR</text><text x="120" y="242" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="30" font-weight="bold" fill="#ffffff">calibrate</text></svg>

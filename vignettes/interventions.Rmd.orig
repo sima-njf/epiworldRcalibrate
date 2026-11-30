@@ -1,0 +1,344 @@
+---
+title: "Interventions: where the curve changed, and the epidemic without the measure"
+description: >
+  Where a curve changed after a measure such as a lockdown, how transmission changed, and how many cases the change averted, for 27 COVID-19 waves of 2020.
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Interventions: where the curve changed, and the epidemic without the measure}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+# This file is knitted by vignettes/precompute.R (it runs DeepIMC in Python and the standard methods); the package
+# ships the knitted interventions.Rmd, so building the package runs no code.
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.path = "figures/interventions-", dev = "png", dpi = 110,
+                      fig.width = 8, fig.height = 5, out.width = "100%",
+                      cache = TRUE, cache.path = file.path(Sys.getenv("VIGNETTE_CACHE", "cache"), "interventions/"))
+options(width = 110)
+suppressMessages(loadNamespace("epiworldR"))   # its welcome message
+```
+
+When a government closes schools, bans gatherings or asks people to stay
+home, the number of new cases often starts to fall some days later. This
+vignette shows how to study such a change in three steps, as in the paper:
+
+1. **Where did the curve change?** `split_curve()` finds the days on which the
+   growth of the curve changed (the *breakpoints*), from the counts alone.
+   `find_intervention()` then looks for a breakpoint that comes 0 to 14 days
+   after a known measure and where the growth fell. That breakpoint is the
+   **intervention cut**.
+2. **How did transmission change?** `calibrate_curve()` calibrates the part
+   before the cut and the part after it, each with its own R0 and Reff.
+3. **What would have happened without the measure?** `intervention_effect()`
+   takes the model calibrated on the part *before* the cut and lets it run on
+   over the part *after* the cut, as if nothing had changed. The difference
+   between the cases this run expects and the cases that were observed is the
+   number of **cases averted**.
+
+`vignette("calibrating-windows")` explains the calibration methods and the
+words R0, Reff and known values; `vignette("real-curves")` explains splitting,
+smoothing and recovering a curve.
+
+```{r packages, cache = FALSE, message = FALSE}
+library(epiworldRcalibrate)
+```
+
+## The data: COVID-19 waves of 2020 and dated measures
+
+Two datasets go together:
+
+* `covid_waves_2020`: daily new COVID-19 cases (by date of report) for 27
+  waves of 2020, in countries and regions whose measures are dated by the
+  Oxford COVID-19 Government Response Tracker;
+* `interventions`: the dated measures, with a column `outbreak` that names
+  the curve they belong to (for example `"New Zealand COVID-19"`). It also has
+  the measures of the other outbreaks in the package.
+
+We start with the first wave in New Zealand:
+
+```{r data}
+data(covid_waves_2020)
+data(interventions)
+table(covid_waves_2020$wave)
+nz <- subset(covid_waves_2020, region == "New Zealand")
+nz_measures <- subset(interventions, outbreak == "New Zealand COVID-19")
+```
+
+The measures in New Zealand before and during this wave:
+
+```{r data-table, results = "asis"}
+knitr::kable(nz_measures[, c("date", "measure", "kind", "scope")], row.names = FALSE)
+```
+
+## 1. Where did the curve change?
+
+These cases are counted by date of report, which has a weekly rhythm, so we
+use `weekday = TRUE` (see `vignette("real-curves")`):
+
+```{r split, fig.height = 5.5}
+s <- split_curve(nz$cases, nz$date, weekday = TRUE)
+s
+par(mar = c(7.5, 4, 3, 1))
+plot(s, interventions = nz_measures, main = "New Zealand, first wave 2020")
+```
+
+The split found one breakpoint, on `r format(s$breakpoints$date[1], "%d %B")`:
+before it the cases grew by about 34% a day (growth rate +0.30), after it they
+fell by about 11% a day (-0.12).
+
+Note that the split did not use the measures at all. Only now do we compare
+the breakpoint with them. `find_intervention()` accepts a breakpoint as the
+intervention cut when:
+
+* it comes 0 to 14 days after a known restriction (14 days is the longest
+  incubation period of COVID-19, so a measure can take up to 14 days to show
+  in the counts), and
+* the growth falls there.
+
+If several breakpoints qualify, it takes the one with the largest fall.
+
+```{r find}
+m <- find_intervention(s, interventions, outbreak = "New Zealand COVID-19")
+m
+```
+
+Here the cut is 4 days after non-essential workplaces were closed (25
+March). For a disease with a different incubation period, change the 14 days
+with `max_lag`.
+
+## 2. How did transmission change?
+
+We calibrate both parts with DeepIMC and the SEIR model, with the known
+values of COVID-19 and an effective population of 10,000 (see
+`vignette("real-curves")` for why 10,000):
+
+```{r fit}
+kv <- known_values("COVID-19", "SEIR")
+fit <- calibrate_curve(nz$cases, nz$date, model = "SEIR", method = "DeepIMC", weekday = TRUE, known = kv)
+fit
+```
+
+Look at **Reff** rather than R0. Reff is the number of people one
+infectious person infects on that day; R0 is the same number if everyone
+could still be infected. After the cut the curve falls, and a falling curve
+can come from a lower R0 or from fewer people who can still be infected; the
+counts cannot tell these apart well (see the wide 95% range of R0 after the
+cut). Reff combines the two, and is well determined. It fell from
+`r round(fit$parts$Reff[1], 2)` before the cut to
+`r round(fit$parts$Reff[2], 2)` after it: from almost 5 people infected by
+each case to fewer than 1.
+
+```{r recover, fig.height = 5.5}
+par(mar = c(7.5, 4, 3, 1))
+plot(recover_curve(fit), interventions = nz_measures, main = "New Zealand: each part calibrated by DeepIMC")
+```
+
+## 3. The epidemic without the measure
+
+`intervention_effect()` finds the cut (with `find_intervention()`), takes the
+model calibrated on the part before the cut, and runs it 500 times over both
+parts, as if nothing had changed at the cut. Then it compares these runs with
+the counts after the cut:
+
+```{r effect}
+eff <- intervention_effect(fit, interventions = interventions, outbreak = "New Zealand COVID-19")
+eff
+```
+
+```{r effect-plot, fig.height = 5.5}
+par(mar = c(5, 4, 4, 1))
+plot(eff)
+```
+
+How to read this: after the cut, `r format(eff$summary$observed_after, big.mark = ",")`
+cases were observed. Without the change, the model expects about
+`r format(round(eff$summary$expected_without), big.mark = ",")` (95% interval
+`r format(round(eff$summary$expected_lower), big.mark = ",")` to
+`r format(round(eff$summary$expected_upper), big.mark = ",")`), so about
+`r round(eff$summary$averted_pct)`% of the expected cases did not happen.
+
+In the plot, the blue bands are the model calibrated on each part, and the
+pink band is the part before the cut continued as if nothing had changed. The
+gap between the pink band and the dots is the effect of the change.
+
+All the numbers are also in a data frame:
+
+```{r effect-summary}
+str(eff$summary)
+```
+
+## All 27 waves
+
+The same three steps for every wave. As in the paper, a wave is calibrated
+only if it has an intervention cut, and a part with more than 10,000 cases
+(the effective population) is not calibrated.
+
+```{r all-waves}
+one_wave <- function(r) {
+  w <- subset(covid_waves_2020, region == r)
+  sp <- split_curve(w$cases, w$date, weekday = TRUE)
+  mt <- find_intervention(sp, interventions, outbreak = w$outbreak[1])
+  if (!any(mt$chosen)) return(data.frame(region = r, cut = as.Date(NA), note = "no intervention cut"))
+  f <- suppressWarnings(calibrate_curve(w$cases, w$date, model = "SEIR", weekday = TRUE, known = kv))
+  e <- tryCatch(intervention_effect(f, interventions = interventions, outbreak = w$outbreak[1]),
+                error = function(err) conditionMessage(err))
+  if (is.character(e)) return(data.frame(region = r, cut = mt$breakpoint[mt$chosen], note = e))
+  x <- e$summary
+  data.frame(region = r, cut = x$cut, note = "", measure_date = x$measure_date, lag = as.numeric(x$cut - x$measure_date),
+             Reff_before = round(x$Reff_before, 2), Reff_after = round(x$Reff_after, 2),
+             observed_after = x$observed_after, expected_without = round(x$expected_without),
+             averted_pct = round(x$averted_pct))
+}
+waves <- lapply(unique(covid_waves_2020$region), one_wave)
+cols <- unique(unlist(lapply(waves, names)))
+waves <- do.call(rbind, lapply(waves, function(z) {
+  for (c in setdiff(cols, names(z))) z[[c]] <- if (c == "measure_date") as.Date(NA) else NA
+  z[cols]
+}))
+done <- waves[!is.na(waves$averted_pct), ]
+done[order(-done$averted_pct), setdiff(cols, "note")]
+```
+
+The waves without a result, and why:
+
+```{r all-waves-rest}
+rest <- waves[is.na(waves$averted_pct), c("region", "cut", "note")]
+for (i in which(rest$note != "no intervention cut")) {
+  w <- subset(covid_waves_2020, region == rest$region[i])
+  parts <- split_curve(w$cases, w$date, weekday = TRUE)$parts
+  j <- match(rest$cut[i], parts$from)
+  rest$note[i] <- if (any(parts$cases[c(j - 1, j)] > kv$n)) {
+    paste("a part next to the cut has more than", kv$n, "cases, so it is not calibrated")
+  } else "the runs of the part before the cut die out (few cases before the cut)"
+}
+rest
+```
+
+In the `r nrow(done)` waves with a result, a median of
+`r round(median(done$averted_pct))`% of the cases expected without the change
+did not happen.
+
+Two waves have negative values:
+`r paste(done$region[done$averted_pct < 0], collapse = " and ")`. There, the
+counts after the cut (`r paste(format(done$observed_after[done$averted_pct < 0], big.mark = ","), collapse = " and ")`)
+come close to the effective population of 10,000. The model runs out of people
+to infect and expects *fewer* cases than were observed. So these values do not
+mean the measures increased cases; they mean that 10,000 people is too small a
+population for these curves.
+
+```{r averted-plot, fig.height = 5.5}
+done <- done[order(done$averted_pct), ]
+op <- par(mar = c(4, 9, 1, 1), las = 1)
+barplot(done$averted_pct, names.arg = done$region, horiz = TRUE, col = "#2a78d6", border = NA,
+        xlab = "cases averted after the cut (%)", cex.names = 0.8)
+abline(v = median(done$averted_pct), lty = 2)
+par(op)
+```
+
+## Comparing the methods
+
+The cases averted depend on how well the part before the cut is
+calibrated. Here is New Zealand with all five methods (the standard methods
+take minutes per part):
+
+```{r methods}
+methods <- c("DeepIMC", "ABC_SMC", "ABC_MCMC", "DE", "NELDERMEAD")
+by_method <- lapply(setNames(methods, methods), function(mm) {
+  f <- calibrate_curve(nz$cases, nz$date, model = "SEIR", method = mm, weekday = TRUE, known = kv)
+  intervention_effect(f, interventions = interventions, outbreak = "New Zealand COVID-19")
+})
+tab <- do.call(rbind, lapply(names(by_method), function(mm) {
+  x <- by_method[[mm]]$summary
+  data.frame(method = mm, R0_before = x$R0_before, R0_after = x$R0_after, Reff_before = x$Reff_before,
+             Reff_after = x$Reff_after, expected_without = round(x$expected_without),
+             expected_lower = round(x$expected_lower), expected_upper = round(x$expected_upper),
+             averted_pct = round(x$averted_pct))
+}))
+tab[, 2:5] <- round(tab[, 2:5], 2)
+tab
+```
+
+DeepIMC, ABC-SMC and differential evolution agree: about
+`r paste0(tab$averted_pct[tab$method %in% c("DeepIMC", "ABC_SMC", "DE")], "%", collapse = ", ")`
+of the expected cases were averted. ABC-MCMC is very uncertain (its interval
+for the expected cases is very wide), and Nelder-Mead finds a much lower R0
+before the cut (`r tab$R0_before[tab$method == "NELDERMEAD"]`), which does not
+match how fast the cases grew; both give smaller values.
+
+```{r methods-plot, fig.height = 9}
+op <- par(mfrow = c(3, 2), mar = c(3, 4, 4, 1))
+for (mm in names(by_method)) plot(by_method[[mm]], main = mm)
+par(op)
+```
+
+## Choosing the cut yourself
+
+You do not have to use the breakpoint. You can cut on any day, for example
+the day of the measure plus the average incubation period (5 days for
+COVID-19). Give that day to `calibrate_curve()` as `split` and to
+`intervention_effect()` as `cut`:
+
+```{r own-cut}
+measure_day <- m$measure_date[m$chosen]
+own <- measure_day + 5
+fit_own <- calibrate_curve(nz$cases, nz$date, model = "SEIR", split = own, known = kv)
+fit_own
+intervention_effect(fit_own, cut = own, interventions = interventions, outbreak = "New Zealand COVID-19")
+```
+
+The result is almost the same as with the breakpoint, which is only one day
+earlier.
+
+## Another outbreak: Hong Kong SARS 2003
+
+The same functions work for any curve with dated measures. For SARS in Hong
+Kong (cases by date of onset, so `weekday = FALSE`), no breakpoint qualifies
+as an intervention cut:
+
+```{r sars}
+hk <- subset(interventions, outbreak == "Hong Kong SARS 2003")
+fit_hk <- calibrate_curve(sars_hongkong_2003$cases, sars_hongkong_2003$date, model = "SEIR",
+                          known = known_values("SARS", "SEIR"))
+find_intervention(fit_hk, hk)
+```
+
+Why not? The growth fell on 9 March and on 26 March, each time one day
+*before* a measure (a hospital ward closed on 10 March; on 27 March SARS was
+made a notifiable disease and hospital visits stopped; schools closed on 29
+March). Cases are counted on the day symptoms start, which is days after
+infection. So a measure cannot cause a fall that started before it.
+
+You can still look at the change on 26 March by giving the cut yourself. The
+result then describes the change in growth on that day, not the effect of a
+particular measure:
+
+```{r sars-effect, fig.height = 5.5}
+eff_hk <- intervention_effect(fit_hk, cut = as.Date("2003-03-26"))
+eff_hk
+par(mar = c(5, 4, 4, 1))
+plot(eff_hk, main = "Hong Kong SARS 2003: the change on 26 March")
+```
+
+## Be careful with what the numbers mean
+
+* **Timing is not proof.** A measure is linked to a breakpoint only because
+  it came a few days before it. Other things may have changed at the same time
+  (people being more careful on their own, testing, the weather). To show
+  that a measure *caused* a change, compare with places that did not take it
+  (for example with a difference-in-differences comparison, as the paper does
+  for Utah's 2020 mask mandate).
+* **It is a scenario, not a forecast.** "Without the measure" assumes that
+  nothing else changed at the cut.
+* **The effective population matters.** When the counts after the cut come
+  close to `n`, the model runs out of people to infect, and the fall can come
+  from that rather than from the measure. When there are only a few cases
+  before the cut, the model's runs may die out, and no result can be given.
+
+## Versions
+
+```{r session, cache = FALSE}
+cat(R.version.string, "\n")
+pk <- c("epiworldRcalibrate", "epiworldR", "reticulate", "DEoptim", "segmented")
+data.frame(package = pk, version = vapply(pk, function(p) as.character(packageVersion(p)), ""), row.names = NULL)
+```

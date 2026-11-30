@@ -22,11 +22,15 @@ jobs:
         run: |
           # Files to exclude
           files <- list.files("inst/", full.names = TRUE, recursive = TRUE)
-          # Run coverage
-          covr::codecov(
-            line_exclusions = as.list(files),
-            token = Sys.getenv("CODECOV_TOKEN")
-            )
+          # Run coverage, and upload it when a Codecov token is set (an upload failure does not fail the job)
+          cov <- covr::package_coverage(line_exclusions = as.list(files))
+          print(cov)
+          if (nzchar(Sys.getenv("CODECOV_TOKEN"))) {
+            tryCatch(covr::codecov(coverage = cov, token = Sys.getenv("CODECOV_TOKEN")),
+                     error = function(e) message("Upload to Codecov failed: ", conditionMessage(e)))
+          } else {
+            message("No CODECOV_TOKEN secret: coverage computed but not uploaded.")
+          }
         shell: Rscript {0}
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
