@@ -25,19 +25,20 @@
 <style>
   .navbar { box-shadow: 0 2px 6px rgba(0,0,0,.15); }
   .navbar .navbar-brand, .navbar .nav-link { color: #fff !important; }
-  .navbar .nav-link:hover { color: #f6b26b !important; }
-  .navbar .version, .navbar .nav-text, .navbar small { color: #cfe0f5 !important; }
+  .navbar .nav-link:hover { color: #ffd27a !important; }
+  .navbar .version, .navbar .nav-text, .navbar small { color: #f6caca !important; }
   code, pre, kbd { font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
   pre { font-size: .88rem; }
   main h1, main h2 { color: var(--bs-emphasis-color); }
   main h2 { border-bottom: 1px solid var(--bs-border-color); padding-bottom: .25rem; margin-top: 2rem; }
   main table { font-size: .95rem; }
-  main table th { background: rgba(42,120,214,.08); }
-  main table td:first-child { white-space: nowrap; }
+  main table th { background: rgba(190,0,0,.07); }
+  main table td code { white-space: nowrap; }
   main img { border-radius: .4rem; }
   .template-home .page-header img.logo { width: 150px; }
   .template-article .contents img, .template-home .contents img { box-shadow: 0 1px 6px rgba(0,0,0,.12); }
-  pre { border-left: 3px solid #2a78d6; }
+  pre { border-left: 3px solid #be0000; }
+  @media (max-width: 576px) { .page-header h1 { font-size: 1.55rem; overflow-wrap: normal; } .page-header img.logo, .template-home .page-header img.logo { width: 92px; } }
 </style>
 </head>
 <body>
@@ -229,51 +230,71 @@
 <tbody>
 <tr>
 <td><code><a href="reference/calibrate_window.html">calibrate_window()</a></code></td>
-<td>one window with <code>"DeepIMC"</code>, <code>"ABC_SMC"</code>, <code>"ABC_MCMC"</code>, <code>"DE"</code> or <code>"NELDERMEAD"</code>, SEIR or SIR</td>
+<td>calibrates one window with <code>"DeepIMC"</code>, <code>"ABC_SMC"</code>, <code>"ABC_MCMC"</code>, <code>"DE"</code> or <code>"NELDERMEAD"</code>, for SEIR or SIR</td>
 </tr>
 <tr>
 <td><code><a href="reference/calibrate_curve.html">calibrate_curve()</a></code></td>
-<td>a whole curve, with or without smoothing (<code>smoothing =</code>) and splitting (<code>split =</code>)</td>
-</tr>
-<tr>
-<td>
-<code><a href="reference/split_curve.html">split_curve()</a></code>, <code><a href="reference/smooth_cases.html">smooth_cases()</a></code>
-</td>
-<td>the split (segmented regression) and the smoothers on their own</td>
+<td>calibrates a whole curve, with or without smoothing (<code>smoothing =</code>) and splitting (<code>split =</code>)</td>
 </tr>
 <tr>
 <td><code><a href="reference/recover_curve.html">recover_curve()</a></code></td>
-<td>the epidemic the estimates imply, run again with the agent-based model; <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> marks the measures</td>
+<td>runs the agent-based model again with the estimates; <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> marks the measures</td>
 </tr>
 <tr>
 <td><code><a href="reference/find_intervention.html">find_intervention()</a></code></td>
-<td>the breakpoint 0 to 14 days after a known restriction where the growth rate falls</td>
+<td>finds where the growth rate fell 0 to 14 days after a known restriction</td>
 </tr>
 <tr>
 <td><code><a href="reference/intervention_effect.html">intervention_effect()</a></code></td>
-<td>the part before the cut run on over the part after it: cases expected without the measure and averted</td>
-</tr>
-<tr>
-<td>
-<code><a href="reference/predict_cases.html">predict_cases()</a></code>, <code><a href="reference/interval_score.html">coverage()</a></code>, <code><a href="reference/interval_score.html">interval_score()</a></code>
-</td>
-<td>bands of daily cases, and their scores</td>
+<td>runs the part before the cut on over the part after it: the cases expected without the measure, and the cases averted</td>
 </tr>
 <tr>
 <td><code><a href="reference/known_values.html">known_values()</a></code></td>
 <td>the known values of a disease, as in the paper</td>
 </tr>
 <tr>
-<td>
-<code><a href="reference/window_calibrator.html">window_calibrator()</a></code>, <code><a href="reference/window_baselines.html">window_baselines()</a></code>, <code><a href="reference/compare_methods.html">compare_methods()</a></code>
-</td>
-<td>the calibrators themselves, and comparisons on many windows</td>
+<td><code><a href="reference/split_curve.html">split_curve()</a></code></td>
+<td>cuts a curve where its growth rate changes (segmented regression)</td>
 </tr>
 <tr>
-<td>
-<code><a href="reference/simulate_window_data.html">simulate_window_data()</a></code>, <code><a href="reference/train_window_calibrator.html">train_window_calibrator()</a></code>, <code><a href="reference/tune_window_calibrator.html">tune_window_calibrator()</a></code>
-</td>
-<td>train your own DeepIMC networks</td>
+<td><code><a href="reference/smooth_cases.html">smooth_cases()</a></code></td>
+<td>smooths daily counts (7-day average and other smoothers)</td>
+</tr>
+<tr>
+<td><code><a href="reference/predict_cases.html">predict_cases()</a></code></td>
+<td>the band of daily cases a fit implies</td>
+</tr>
+<tr>
+<td><code><a href="reference/interval_score.html">coverage()</a></code></td>
+<td>the share of the counts inside the 95% band</td>
+</tr>
+<tr>
+<td><code><a href="reference/interval_score.html">interval_score()</a></code></td>
+<td>the interval score of the band (lower is better)</td>
+</tr>
+<tr>
+<td><code><a href="reference/compare_methods.html">compare_methods()</a></code></td>
+<td>compares the methods on many windows</td>
+</tr>
+<tr>
+<td><code><a href="reference/window_calibrator.html">window_calibrator()</a></code></td>
+<td>the DeepIMC calibrator itself</td>
+</tr>
+<tr>
+<td><code><a href="reference/window_baselines.html">window_baselines()</a></code></td>
+<td>the four standard methods as calibrators</td>
+</tr>
+<tr>
+<td><code><a href="reference/simulate_window_data.html">simulate_window_data()</a></code></td>
+<td>simulates windows to train new DeepIMC networks</td>
+</tr>
+<tr>
+<td><code><a href="reference/train_window_calibrator.html">train_window_calibrator()</a></code></td>
+<td>trains new DeepIMC networks</td>
+</tr>
+<tr>
+<td><code><a href="reference/tune_window_calibrator.html">tune_window_calibrator()</a></code></td>
+<td>tunes the settings of the networks</td>
 </tr>
 </tbody>
 </table>
@@ -281,43 +302,98 @@
 <div class="section level2">
 <h2 id="data">Data<a class="anchor" aria-label="anchor" href="#data"></a>
 </h2>
+<p>Load any of these with <code><a href="https://rdrr.io/r/utils/data.html" class="external-link">data()</a></code>, for example <code>data(sars_hongkong_2003)</code>.</p>
 <table class="table">
 <colgroup>
-<col width="50%">
-<col width="50%">
+<col width="33%">
+<col width="33%">
+<col width="33%">
 </colgroup>
 <thead><tr>
 <th>Dataset</th>
 <th>What</th>
+<th>Days</th>
 </tr></thead>
 <tbody>
 <tr>
-<td>
-<code>flu_baltimore_1918</code>, <code>sars_hongkong_2003</code>, <code>sars_toronto_2003</code>, <code>mers_korea_2015</code>, <code>ebola_sierraleone_2014</code>, <code>ebola_kikwit_1995</code>, <code>smallpox_kosovo_1972</code>, <code>flu_pennsylvania_2009</code>, <code>measles_hagelloch_1861</code>
-</td>
-<td>daily cases of outbreaks</td>
+<td><code>flu_baltimore_1918</code></td>
+<td>influenza cases, Baltimore, 1918</td>
+<td>92</td>
 </tr>
 <tr>
-<td>
-<code>covid_admissions_utah</code>, <code>admissions_utah</code>, <code>covid_utah</code>
-</td>
-<td>COVID-19 and influenza hospital admissions and COVID-19 cases in Utah</td>
+<td><code>sars_hongkong_2003</code></td>
+<td>SARS cases, Hong Kong, 2003</td>
+<td>107</td>
 </tr>
 <tr>
-<td><code>covid_waves_2020</code></td>
-<td>daily COVID-19 cases of 27 waves of 2020 with dated restrictions</td>
+<td><code>sars_toronto_2003</code></td>
+<td>SARS cases, Toronto, 2003</td>
+<td>110</td>
+</tr>
+<tr>
+<td><code>mers_korea_2015</code></td>
+<td>MERS cases, South Korea, 2015</td>
+<td>36</td>
+</tr>
+<tr>
+<td><code>ebola_sierraleone_2014</code></td>
+<td>Ebola cases, Sierra Leone, 2014-15</td>
+<td>483</td>
+</tr>
+<tr>
+<td><code>ebola_kikwit_1995</code></td>
+<td>Ebola cases, Kikwit, 1995</td>
+<td>192</td>
+</tr>
+<tr>
+<td><code>smallpox_kosovo_1972</code></td>
+<td>smallpox cases, Kosovo, 1972</td>
+<td>57</td>
+</tr>
+<tr>
+<td><code>flu_pennsylvania_2009</code></td>
+<td>influenza cases in a school, Pennsylvania, 2009</td>
+<td>32</td>
+</tr>
+<tr>
+<td><code>measles_hagelloch_1861</code></td>
+<td>measles cases, Hagelloch, 1861</td>
+<td>87</td>
+</tr>
+<tr>
+<td><code>covid_admissions_utah</code></td>
+<td>COVID-19 hospital admissions, Utah, 2020-25</td>
+<td>1,888</td>
+</tr>
+<tr>
+<td><code>admissions_utah</code></td>
+<td>influenza and COVID-19 admissions, Utah, 2020-24</td>
+<td>1,500</td>
+</tr>
+<tr>
+<td><code>covid_utah</code></td>
+<td>COVID-19 cases, Utah, 2020-25</td>
+<td>1,876</td>
 </tr>
 <tr>
 <td><code>covid_us_states</code></td>
-<td>daily COVID-19 cases in the US states, 2020-23</td>
+<td>COVID-19 cases, US states, 2020-23</td>
+<td>1,143 per state</td>
+</tr>
+<tr>
+<td><code>covid_waves_2020</code></td>
+<td>27 COVID-19 waves of 2020</td>
+<td>46 to 153 per wave</td>
 </tr>
 <tr>
 <td><code>interventions</code></td>
 <td>the dated measures of these outbreaks</td>
+<td>117 measures</td>
 </tr>
 <tr>
 <td><code>disease_parameters</code></td>
-<td>incubation period and serial interval of each disease</td>
+<td>the incubation period and serial interval of each disease</td>
+<td></td>
 </tr>
 </tbody>
 </table>

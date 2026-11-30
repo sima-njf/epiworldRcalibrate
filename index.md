@@ -147,27 +147,47 @@ The epidemic in New Zealand with and without the change
 
 | Function | What it does |
 |----|----|
-| [`calibrate_window()`](https://sima-njf.github.io/epiworldRcalibrate/reference/calibrate_window.md) | one window with `"DeepIMC"`, `"ABC_SMC"`, `"ABC_MCMC"`, `"DE"` or `"NELDERMEAD"`, SEIR or SIR |
-| [`calibrate_curve()`](https://sima-njf.github.io/epiworldRcalibrate/reference/calibrate_curve.md) | a whole curve, with or without smoothing (`smoothing =`) and splitting (`split =`) |
-| [`split_curve()`](https://sima-njf.github.io/epiworldRcalibrate/reference/split_curve.md), [`smooth_cases()`](https://sima-njf.github.io/epiworldRcalibrate/reference/smooth_cases.md) | the split (segmented regression) and the smoothers on their own |
-| [`recover_curve()`](https://sima-njf.github.io/epiworldRcalibrate/reference/recover_curve.md) | the epidemic the estimates imply, run again with the agent-based model; [`plot()`](https://rdrr.io/r/graphics/plot.default.html) marks the measures |
-| [`find_intervention()`](https://sima-njf.github.io/epiworldRcalibrate/reference/find_intervention.md) | the breakpoint 0 to 14 days after a known restriction where the growth rate falls |
-| [`intervention_effect()`](https://sima-njf.github.io/epiworldRcalibrate/reference/intervention_effect.md) | the part before the cut run on over the part after it: cases expected without the measure and averted |
-| [`predict_cases()`](https://sima-njf.github.io/epiworldRcalibrate/reference/predict_cases.md), [`coverage()`](https://sima-njf.github.io/epiworldRcalibrate/reference/interval_score.md), [`interval_score()`](https://sima-njf.github.io/epiworldRcalibrate/reference/interval_score.md) | bands of daily cases, and their scores |
+| [`calibrate_window()`](https://sima-njf.github.io/epiworldRcalibrate/reference/calibrate_window.md) | calibrates one window with `"DeepIMC"`, `"ABC_SMC"`, `"ABC_MCMC"`, `"DE"` or `"NELDERMEAD"`, for SEIR or SIR |
+| [`calibrate_curve()`](https://sima-njf.github.io/epiworldRcalibrate/reference/calibrate_curve.md) | calibrates a whole curve, with or without smoothing (`smoothing =`) and splitting (`split =`) |
+| [`recover_curve()`](https://sima-njf.github.io/epiworldRcalibrate/reference/recover_curve.md) | runs the agent-based model again with the estimates; [`plot()`](https://rdrr.io/r/graphics/plot.default.html) marks the measures |
+| [`find_intervention()`](https://sima-njf.github.io/epiworldRcalibrate/reference/find_intervention.md) | finds where the growth rate fell 0 to 14 days after a known restriction |
+| [`intervention_effect()`](https://sima-njf.github.io/epiworldRcalibrate/reference/intervention_effect.md) | runs the part before the cut on over the part after it: the cases expected without the measure, and the cases averted |
 | [`known_values()`](https://sima-njf.github.io/epiworldRcalibrate/reference/known_values.md) | the known values of a disease, as in the paper |
-| [`window_calibrator()`](https://sima-njf.github.io/epiworldRcalibrate/reference/window_calibrator.md), [`window_baselines()`](https://sima-njf.github.io/epiworldRcalibrate/reference/window_baselines.md), [`compare_methods()`](https://sima-njf.github.io/epiworldRcalibrate/reference/compare_methods.md) | the calibrators themselves, and comparisons on many windows |
-| [`simulate_window_data()`](https://sima-njf.github.io/epiworldRcalibrate/reference/simulate_window_data.md), [`train_window_calibrator()`](https://sima-njf.github.io/epiworldRcalibrate/reference/train_window_calibrator.md), [`tune_window_calibrator()`](https://sima-njf.github.io/epiworldRcalibrate/reference/tune_window_calibrator.md) | train your own DeepIMC networks |
+| [`split_curve()`](https://sima-njf.github.io/epiworldRcalibrate/reference/split_curve.md) | cuts a curve where its growth rate changes (segmented regression) |
+| [`smooth_cases()`](https://sima-njf.github.io/epiworldRcalibrate/reference/smooth_cases.md) | smooths daily counts (7-day average and other smoothers) |
+| [`predict_cases()`](https://sima-njf.github.io/epiworldRcalibrate/reference/predict_cases.md) | the band of daily cases a fit implies |
+| [`coverage()`](https://sima-njf.github.io/epiworldRcalibrate/reference/interval_score.md) | the share of the counts inside the 95% band |
+| [`interval_score()`](https://sima-njf.github.io/epiworldRcalibrate/reference/interval_score.md) | the interval score of the band (lower is better) |
+| [`compare_methods()`](https://sima-njf.github.io/epiworldRcalibrate/reference/compare_methods.md) | compares the methods on many windows |
+| [`window_calibrator()`](https://sima-njf.github.io/epiworldRcalibrate/reference/window_calibrator.md) | the DeepIMC calibrator itself |
+| [`window_baselines()`](https://sima-njf.github.io/epiworldRcalibrate/reference/window_baselines.md) | the four standard methods as calibrators |
+| [`simulate_window_data()`](https://sima-njf.github.io/epiworldRcalibrate/reference/simulate_window_data.md) | simulates windows to train new DeepIMC networks |
+| [`train_window_calibrator()`](https://sima-njf.github.io/epiworldRcalibrate/reference/train_window_calibrator.md) | trains new DeepIMC networks |
+| [`tune_window_calibrator()`](https://sima-njf.github.io/epiworldRcalibrate/reference/tune_window_calibrator.md) | tunes the settings of the networks |
 
 ## Data
 
-| Dataset | What |
-|----|----|
-| `flu_baltimore_1918`, `sars_hongkong_2003`, `sars_toronto_2003`, `mers_korea_2015`, `ebola_sierraleone_2014`, `ebola_kikwit_1995`, `smallpox_kosovo_1972`, `flu_pennsylvania_2009`, `measles_hagelloch_1861` | daily cases of outbreaks |
-| `covid_admissions_utah`, `admissions_utah`, `covid_utah` | COVID-19 and influenza hospital admissions and COVID-19 cases in Utah |
-| `covid_waves_2020` | daily COVID-19 cases of 27 waves of 2020 with dated restrictions |
-| `covid_us_states` | daily COVID-19 cases in the US states, 2020-23 |
-| `interventions` | the dated measures of these outbreaks |
-| `disease_parameters` | incubation period and serial interval of each disease |
+Load any of these with [`data()`](https://rdrr.io/r/utils/data.html),
+for example `data(sars_hongkong_2003)`.
+
+| Dataset | What | Days |
+|----|----|----|
+| `flu_baltimore_1918` | influenza cases, Baltimore, 1918 | 92 |
+| `sars_hongkong_2003` | SARS cases, Hong Kong, 2003 | 107 |
+| `sars_toronto_2003` | SARS cases, Toronto, 2003 | 110 |
+| `mers_korea_2015` | MERS cases, South Korea, 2015 | 36 |
+| `ebola_sierraleone_2014` | Ebola cases, Sierra Leone, 2014-15 | 483 |
+| `ebola_kikwit_1995` | Ebola cases, Kikwit, 1995 | 192 |
+| `smallpox_kosovo_1972` | smallpox cases, Kosovo, 1972 | 57 |
+| `flu_pennsylvania_2009` | influenza cases in a school, Pennsylvania, 2009 | 32 |
+| `measles_hagelloch_1861` | measles cases, Hagelloch, 1861 | 87 |
+| `covid_admissions_utah` | COVID-19 hospital admissions, Utah, 2020-25 | 1,888 |
+| `admissions_utah` | influenza and COVID-19 admissions, Utah, 2020-24 | 1,500 |
+| `covid_utah` | COVID-19 cases, Utah, 2020-25 | 1,876 |
+| `covid_us_states` | COVID-19 cases, US states, 2020-23 | 1,143 per state |
+| `covid_waves_2020` | 27 COVID-19 waves of 2020 | 46 to 153 per wave |
+| `interventions` | the dated measures of these outbreaks | 117 measures |
+| `disease_parameters` | the incubation period and serial interval of each disease |  |
 
 ## Vignettes
 
