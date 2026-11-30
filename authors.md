@@ -2,12 +2,15 @@
 
 ## Authors
 
-- **Sima Najafzadehkhoei**. Author, maintainer.
-  [](https://orcid.org/0009-0002-6253-2910)
+- **[Sima Najafzadehkhoei](https://github.com/sima-njf)**. Author,
+  maintainer. [](https://orcid.org/0009-0002-6253-2910)
 
-- **George Vega Yon**. Author. [](https://orcid.org/0000-0002-3171-0844)
+- **[George Vega Yon](https://ggvy.cl)**. Author.
+  [](https://orcid.org/0000-0002-3171-0844)
 
-- **Bernardo Modenesi**. Author.
+- **[Jake Wagoner](https://github.com/JakeWags)**. Author.
+
+- **[Bernardo Modenesi](https://github.com/modenesi)**. Author.
 
 - **Centers for Disease Control and Prevention**. Funder.  
   Award number 1U01CK000585; 75D30121F00003
@@ -15,29 +18,34 @@
 ## Citation
 
 Source:
-[`inst/CITATION`](https://github.com/sima-njf/epiworldRcalibrate/blob/copilot/fix-reminding-issues-check/inst/CITATION)
+[`inst/CITATION`](https://github.com/sima-njf/epiworldRcalibrate/blob/final-version/inst/CITATION)
 
-Najafzadehkhoei S, Vega Yon G, Modenesi B (2025). *epiworldRcalibrate:
-Calibration with LSTM models*. R package version 0.1.0,
+Najafzadehkhoei S, Vega Yon GG, Modenesi B, Meyer D (2025). Machine
+Generalize Learning in Agent-Based Models: Going Beyond Surrogate Models
+for Calibration in ABMs. arXiv:2509.07013.
+https://doi.org/10.48550/arXiv.2509.07013
+
+    @Misc{,
+      title = {Machine Generalize Learning in Agent-Based Models: Going Beyond Surrogate Models for Calibration in ABMs},
+      author = {Sima Najafzadehkhoei and George {Vega Yon} and Bernardo Modenesi and Derek Meyer},
+      year = {2025},
+      publisher = {arXiv},
+      doi = {10.48550/arXiv.2509.07013},
+      url = {https://doi.org/10.48550/arXiv.2509.07013},
+    }
+
+Najafzadehkhoei S, Vega Yon G, Wagoner J, Modenesi B (2026).
+*epiworldRcalibrate: Fast and Effortless Calibration of Agent-Based
+Models using Machine Learning*.
+[doi:10.32614/CRAN.package.epiworldRcalibrate](https://doi.org/10.32614/CRAN.package.epiworldRcalibrate).
+R package version 1.0.0,
 <https://github.com/sima-njf/epiworldRcalibrate>.
 
     @Manual{,
-      title = {epiworldRcalibrate: Calibration with LSTM models},
-      author = {Sima Najafzadehkhoei and George {Vega Yon} and Bernardo Modenesi},
-      year = {2025},
-      note = {R package version 0.1.0},
+      title = {{{epiworldRcalibrate: Fast and Effortless Calibration of Agent-Based Models using Machine Learning}}},
+      author = {Sima Najafzadehkhoei and George {Vega Yon} and Jake Wagoner and Bernardo Modenesi},
+      year = {2026},
+      note = {R package version 1.0.0},
       url = {https://github.com/sima-njf/epiworldRcalibrate},
-    }
-
-Najafzadehkhoei S, Vega Yon G, Modenesi B (2025). “BiLSTM Model for
-Calibration of SIR Epidemic Parameters.” *arXiv*. 2509.07013,
-<https://arxiv.org/abs/2509.07013>.
-
-    @Article{,
-      title = {BiLSTM Model for Calibration of SIR Epidemic Parameters},
-      author = {Sima Najafzadehkhoei and George {Vega Yon} and Bernardo Modenesi},
-      year = {2025},
-      journal = {arXiv},
-      note = {2509.07013},
-      url = {https://arxiv.org/abs/2509.07013},
+      doi = {10.32614/CRAN.package.epiworldRcalibrate},
     }
