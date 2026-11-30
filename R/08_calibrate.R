@@ -125,12 +125,14 @@
 #' \dontrun{
 #' data(flu_baltimore_1918)
 #' y <- flu_baltimore_1918$cases[1:40]
-#' fit <- calibrate_window(y, model = "SEIR", method = "DeepIMC", n = 10000, recov = 0.25, incub = 1.4)
+#' fit <- calibrate_window(y, model = "SEIR", method = "DeepIMC",
+#'                         n = 10000, recov = 0.25, incub = 1.4)
 #' fit
 #' plot(fit)
 #'
 #' # The five methods on the same window (about 20 minutes on one core)
-#' fits <- calibrate_window(y, model = "SEIR", method = c("DeepIMC", "ABC_SMC", "ABC_MCMC", "DE", "NELDERMEAD"),
+#' fits <- calibrate_window(y, model = "SEIR",
+#'                          method = c("DeepIMC", "ABC_SMC", "ABC_MCMC", "DE", "NELDERMEAD"),
 #'                          known = known_values("influenza", "SEIR"))
 #' summary(fits)
 #' plot(fits)

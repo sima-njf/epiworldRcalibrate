@@ -14,6 +14,7 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.path = "figures/windo
                       fig.width = 8, fig.height = 5, out.width = "100%",
                       cache = TRUE, cache.path = file.path(Sys.getenv("VIGNETTE_CACHE", "cache"), "windows/"))
 options(width = 110)
+suppressMessages(loadNamespace("epiworldR"))   # its welcome message
 ```
 
 This vignette shows how to calibrate a *window* of daily counts, a run of
@@ -34,7 +35,7 @@ we know, so that we can see how close each method comes. The vignettes
 
 ## Setup
 
-```{r packages, cache = FALSE}
+```{r packages, cache = FALSE, message = FALSE}
 library(epiworldRcalibrate)
 library(epiworldR)
 ```
@@ -269,8 +270,10 @@ standard <- window_baselines("SEIR", methods = c("ABC-SMC", "DE"))
 fit_de <- calibrate(y, standard$DE, n = 10000, recov = 1 / 7, incub = 5)
 ```
 
-## Session
+## Versions
 
 ```{r session, cache = FALSE}
-sessionInfo()
+cat(R.version.string, "\n")
+pk <- c("epiworldRcalibrate", "epiworldR", "reticulate", "DEoptim", "segmented")
+data.frame(package = pk, version = vapply(pk, function(p) as.character(packageVersion(p)), ""), row.names = NULL)
 ```

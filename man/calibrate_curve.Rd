@@ -99,11 +99,13 @@ population of \code{n = 10000}, the range the networks were trained on.
 data(sars_hongkong_2003)
 kv <- known_values("SARS", "SEIR")
 # Split by segmented regression, each part smoothed by the 7-day average
-fit <- calibrate_curve(sars_hongkong_2003$cases, sars_hongkong_2003$date, model = "SEIR", known = kv)
+y <- sars_hongkong_2003$cases
+d <- sars_hongkong_2003$date
+fit <- calibrate_curve(y, d, model = "SEIR", known = kv)
 fit
 plot(fit)
 # One window, raw counts, differential evolution
-fit_de <- calibrate_curve(sars_hongkong_2003$cases, sars_hongkong_2003$date, model = "SEIR", method = "DE",
-                          split = FALSE, smoothing = FALSE, known = kv)
+fit_de <- calibrate_curve(y, d, model = "SEIR", method = "DE", split = FALSE,
+                          smoothing = FALSE, known = kv)
 }
 }

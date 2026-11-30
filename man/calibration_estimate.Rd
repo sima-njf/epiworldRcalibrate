@@ -6,6 +6,13 @@
 \usage{
 calibration_estimate(x)
 }
+\arguments{
+\item{x}{A calibration result, such as a \code{window_fit} or the output of
+\code{\link[=calibrate]{calibrate()}}.}
+}
+\value{
+A named numeric vector of estimates.
+}
 \description{
 Works for both structured benchmark results and simple named numeric outputs
 such as the BiLSTM adapter.

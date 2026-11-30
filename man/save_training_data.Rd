@@ -6,6 +6,17 @@
 \usage{
 save_training_data(x, name, output_dir = tempdir())
 }
+\arguments{
+\item{x}{A \code{training_data} object (with \code{theta}, a data frame of
+parameters, and \code{observations}, one curve per row).}
+
+\item{name}{Model label used in the file names.}
+
+\item{output_dir}{Directory to write the two CSV files to.}
+}
+\value{
+Invisibly, the paths of the files written.
+}
 \description{
 The Python trainer only needs a parameter table and an observed-curve matrix.
 \code{name} can be "sir", "seir", "sirh", or any future model label.

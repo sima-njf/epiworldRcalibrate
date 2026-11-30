@@ -14,5 +14,11 @@ on.exit(setwd(old))
 for (v in todo) {
   cat(format(Sys.time()), "knitting", v, "\n")
   knitr::knit(paste0(v, ".Rmd.orig"), paste0(v, ".Rmd"), envir = new.env(), quiet = TRUE)
+  # knitr captions every figure "plot of chunk <label>"; the figures are described in the text instead.
+  # epiworldR's welcome message can also end up in the output of the chunk that first loads it.
+  out <- readLines(paste0(v, ".Rmd"))
+  drop <- grepl("^<p class=\"caption\">plot of chunk", out) |
+    grepl("^#> (Thank you for using epiworldR|You can find the citation information|  citation\\(\"epiworldR\"\\))", out)
+  writeLines(out[!drop], paste0(v, ".Rmd"))
 }
 cat(format(Sys.time()), "done\n")

@@ -16,6 +16,25 @@ baseline_calibrators(
   de_args = list()
 )
 }
+\arguments{
+\item{simulator}{A \code{simulator} object.}
+
+\item{bounds}{Search range for each parameter being calibrated.}
+
+\item{known_names}{Names of parameters supplied at \code{calibrate()} time
+instead of being searched over.}
+
+\item{derive}{Optional \code{function(estimate, known)} adding derived
+parameters (e.g. R0) to the result.}
+
+\item{type}{Label of the epidemic model (by default that of \code{simulator}).}
+
+\item{abc_mcmc_args, abc_smc_args, nm_args, de_args}{Extra tuning arguments
+for each method, passed to \code{\link[=make_calibrator]{make_calibrator()}}.}
+}
+\value{
+A named list of four \code{calibrator} objects.
+}
 \description{
 Returns ABC-MCMC, ABC-SMC, Nelder-Mead, and Differential Evolution
 calibrators. Add the user's primary method (e.g. BiLSTM or Transformer) to

@@ -14,6 +14,7 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.path = "figures/inter
                       fig.width = 8, fig.height = 5, out.width = "100%",
                       cache = TRUE, cache.path = file.path(Sys.getenv("VIGNETTE_CACHE", "cache"), "interventions/"))
 options(width = 110)
+suppressMessages(loadNamespace("epiworldR"))   # its welcome message
 ```
 
 When a restriction is introduced (schools closed, gatherings banned, a
@@ -36,7 +37,7 @@ change, as in the paper:
 `vignette("real-curves")` explains splitting, smoothing and recovering a
 curve; `vignette("calibrating-windows")` the calibration methods.
 
-```{r packages, cache = FALSE}
+```{r packages, cache = FALSE, message = FALSE}
 library(epiworldRcalibrate)
 ```
 
@@ -96,7 +97,12 @@ fit
 
 R0 describes a population in which everyone is susceptible; `Reff`, R0 times
 the share still susceptible on the first day of the part, is the average
-number of people one infectious person infects at that time.
+number of people one infectious person infects at that time. After the cut the
+curve falls. A falling curve can come from a lower R0 or from fewer
+susceptible people, and the counts alone do not tell these apart well, so R0
+after the cut is uncertain (see its 95% range); `Reff`, which combines the
+two, is the better-determined number. Here it fell from
+`r round(fit$parts$Reff[1], 2)` to `r round(fit$parts$Reff[2], 2)`.
 
 ```{r recover, fig.height = 5.5}
 par(mar = c(7.5, 4, 3, 1))
@@ -159,8 +165,19 @@ done <- waves[!is.na(waves$averted_pct), ]
 done[order(-done$averted_pct), setdiff(cols, "note")]
 ```
 
+The waves without a result, and why:
+
 ```{r all-waves-rest}
-waves[is.na(waves$averted_pct), c("region", "cut", "note")]
+rest <- waves[is.na(waves$averted_pct), c("region", "cut", "note")]
+for (i in which(rest$note != "no intervention cut")) {
+  w <- subset(covid_waves_2020, region == rest$region[i])
+  parts <- split_curve(w$cases, w$date, weekday = TRUE)$parts
+  j <- match(rest$cut[i], parts$from)
+  rest$note[i] <- if (any(parts$cases[c(j - 1, j)] > kv$n)) {
+    paste("a part next to the cut has more than", kv$n, "cases, so it is not calibrated")
+  } else "the runs of the part before the cut die out (few cases before the cut)"
+}
+rest
 ```
 
 Over the `r nrow(done)` waves with an intervention cut that could be
@@ -168,7 +185,13 @@ calibrated on both sides, a median of `r round(median(done$averted_pct))`% of
 the cases expected without the change did not occur. Where the counts after the
 cut come close to the effective population, the fit after the cut describes an
 epidemic running out of susceptible people rather than one changed by the
-measure, and `print()` of the effect says so.
+measure, and `print()` of the effect says so. In
+`r paste(done$region[done$averted_pct < 0], collapse = " and ")` the counts
+after the cut (`r paste(format(done$observed_after[done$averted_pct < 0], big.mark = ","), collapse = " and ")`)
+come close to the effective population of 10,000: the runs of the part before
+the cut run out of susceptible people and expect fewer cases than were
+observed, so their negative shares "averted" mean only that the effective
+population is too small for these curves.
 
 ```{r averted-plot, fig.height = 5.5}
 done <- done[order(done$averted_pct), ]
@@ -201,6 +224,12 @@ tab[, 2:5] <- round(tab[, 2:5], 2)
 tab
 ```
 
+DeepIMC, ABC-SMC and differential evolution give nearly the same share
+averted (`r paste0(tab$averted_pct[tab$method %in% c("DeepIMC", "ABC_SMC", "DE")], "%", collapse = ", ")`).
+ABC-MCMC's interval for the cases expected without the change is very wide,
+and Nelder-Mead's R0 before the cut (`r tab$R0_before[tab$method == "NELDERMEAD"]`)
+is far below the others, so they give smaller shares.
+
 ```{r methods-plot, fig.height = 9}
 op <- par(mfrow = c(3, 2), mar = c(3, 4, 4, 1))
 for (mm in names(by_method)) plot(by_method[[mm]], main = mm)
@@ -223,17 +252,31 @@ intervention_effect(fit_own, cut = own, interventions = interventions, outbreak 
 
 ## Another outbreak: Hong Kong SARS 2003
 
-The functions work for any curve with dated measures, for example SARS in
-Hong Kong (cases by date of onset, so `weekday = FALSE`):
+The functions work for any curve with dated measures. For SARS in Hong Kong
+(cases by date of onset, so `weekday = FALSE`), no breakpoint qualifies as an
+intervention cut:
 
-```{r sars, fig.height = 5.5}
+```{r sars}
 hk <- subset(interventions, outbreak == "Hong Kong SARS 2003")
 fit_hk <- calibrate_curve(sars_hongkong_2003$cases, sars_hongkong_2003$date, model = "SEIR",
                           known = known_values("SARS", "SEIR"))
 find_intervention(fit_hk, hk)
-eff_hk <- tryCatch(intervention_effect(fit_hk, interventions = hk), error = function(e) conditionMessage(e))
+```
+
+The growth fell on 9 and on 26 March, each time one day *before* a measure
+(the closing of a hospital ward on 10 March; on 27 March, SARS made a
+notifiable disease and visits stopped, followed by school closures on 29
+March). Counts by date of onset show an infection only after the incubation
+period, so these measures cannot have caused falls that came before them.
+The change at a breakpoint can still be studied by giving the cut yourself;
+`intervention_effect()` then shows the epidemic as if the growth had not
+changed there:
+
+```{r sars-effect, fig.height = 5.5}
+eff_hk <- intervention_effect(fit_hk, cut = as.Date("2003-03-26"))
 eff_hk
-if (inherits(eff_hk, "intervention_effect")) { par(mar = c(5, 4, 4, 1)); plot(eff_hk) }
+par(mar = c(5, 4, 4, 1))
+plot(eff_hk, main = "Hong Kong SARS 2003: the change on 26 March")
 ```
 
 ## What the numbers mean
@@ -252,8 +295,10 @@ if (inherits(eff_hk, "intervention_effect")) { par(mar = c(5, 4, 4, 1)); plot(ef
   the counts before the cut are few, the runs of the part before the cut may
   die out.
 
-## Session
+## Versions
 
 ```{r session, cache = FALSE}
-sessionInfo()
+cat(R.version.string, "\n")
+pk <- c("epiworldRcalibrate", "epiworldR", "reticulate", "DEoptim", "segmented")
+data.frame(package = pk, version = vapply(pk, function(p) as.character(packageVersion(p)), ""), row.names = NULL)
 ```

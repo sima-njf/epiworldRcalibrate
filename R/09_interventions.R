@@ -156,11 +156,20 @@ intervention_effect <- function(fit, cut = NULL, interventions = NULL, outbreak 
     if (length(j)) { j <- j[which.min(lag[j])]; measure_date <- m$date[j]; measure <- m$measure[j] }
   }
   day <- if (inherits(cut, "Date")) match(cut, fit$dates) else as.integer(cut)
+  if (length(day) != 1 || is.na(day)) stop("The cut is not a day of the curve.", call. = FALSE)
   p <- fit$parts; k <- which(p$start == day)
-  if (is.na(day) || length(k) != 1 || k == 1)
-    stop("The cut must be the first day of a calibrated part other than the first; the parts start on ",
-         paste(format(fit$dates[p$start[-1]]), collapse = ", "), ".", call. = FALSE)
-  if (p$end[k - 1] != day - 1L) stop("The part just before the cut was not calibrated.", call. = FALSE)
+  starts <- if (is.null(fit$split)) p$start else fit$split$parts$start
+  skipped <- "was not calibrated (too short or too long for the method, or more cases than the population n)"
+  if (!length(k)) {
+    if (day %in% starts) stop("The part after the cut ", skipped, ".", call. = FALSE)
+    stop("The cut must be the first day of a part; the parts start on ",
+         paste(format(fit$dates[starts[-1]]), collapse = ", "), ". Give the cut as `split` to calibrate_curve().",
+         call. = FALSE)
+  }
+  if (k == 1 || p$end[k - 1] != day - 1L) {
+    if (day == 1L) stop("The cut cannot be the first day of the curve.", call. = FALSE)
+    stop("The part before the cut ", skipped, ".", call. = FALSE)
+  }
   before <- fit$fits[[p$part[k - 1]]]; after <- fit$fits[[p$part[k]]]
   L1 <- p$days[k - 1]; L2 <- p$days[k]
   without <- .fit_runs(before, L1 + L2, n, seed)

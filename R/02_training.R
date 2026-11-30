@@ -142,6 +142,10 @@ bilstm_predict_many <- function(model_dir, curves, known, device = "auto") {
 #' It is separate from the generic BiLSTM engine because the original checkpoint
 #' used its own architecture and saved scalers.
 #'
+#' @param model_dir Directory of the model; `NULL` uses the one shipped with
+#'   the package.
+#' @return A `calibrator`; use it with [calibrate()] and the known values `n`
+#'   and `recov`.
 #' @export
 pretrained_sir_calibrator <- function(model_dir = NULL) {
   if (is.null(model_dir)) {
@@ -183,6 +187,11 @@ pretrained_sir_calibrator <- function(model_dir = NULL) {
 #'
 #' The Python trainer only needs a parameter table and an observed-curve matrix.
 #' `name` can be "sir", "seir", "sirh", or any future model label.
+#' @param x A `training_data` object (with `theta`, a data frame of
+#'   parameters, and `observations`, one curve per row).
+#' @param name Model label used in the file names.
+#' @param output_dir Directory to write the two CSV files to.
+#' @return Invisibly, the paths of the files written.
 #' @export
 save_training_data <- function(x, name, output_dir = tempdir()) {
   if (is.null(x$theta) || !is.data.frame(x$theta)) {
@@ -205,8 +214,8 @@ save_training_data <- function(x, name, output_dir = tempdir()) {
   theta_path <- file.path(output_dir, paste0(name, "_theta.csv"))
   observations_path <- file.path(output_dir, paste0(name, "_observations.csv"))
 
-  write.csv(x$theta, theta_path, row.names = FALSE)
-  write.csv(observations, observations_path, row.names = FALSE)
+  utils::write.csv(x$theta, theta_path, row.names = FALSE)
+  utils::write.csv(observations, observations_path, row.names = FALSE)
 
   invisible(c(theta = theta_path, observations = observations_path))
 }

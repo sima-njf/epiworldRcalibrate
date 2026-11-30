@@ -14,6 +14,7 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.path = "figures/curve
                       fig.width = 8, fig.height = 4.6, out.width = "100%",
                       cache = TRUE, cache.path = file.path(Sys.getenv("VIGNETTE_CACHE", "cache"), "curves/"))
 options(width = 110)
+suppressMessages(loadNamespace("epiworldR"))   # its welcome message
 ```
 
 A real epidemic curve is not one window with constant parameters: people
@@ -33,7 +34,7 @@ It uses the real data that come with the package. `vignette("calibrating-windows
 introduces the five calibration methods, and `vignette("interventions")` uses the
 splits to study interventions.
 
-```{r packages, cache = FALSE}
+```{r packages, cache = FALSE, message = FALSE}
 library(epiworldRcalibrate)
 ```
 
@@ -115,7 +116,7 @@ Hong Kong):
 
 ```{r split-plot, fig.height = 5}
 hk <- subset(interventions, outbreak == "Hong Kong SARS 2003")
-hk[, c("date", "measure", "kind")]
+data.frame(date = hk$date, measure = substr(hk$measure, 1, 75), kind = hk$kind)
 par(mar = c(7, 4, 3, 1))
 plot(s, interventions = hk, main = "Hong Kong SARS 2003")
 ```
@@ -205,6 +206,25 @@ tab$seconds <- signif(tab$seconds, 2)
 tab
 ```
 
+In the parts where the curve falls (parts 3 and 4), R0 is poorly
+determined: a high R0 with many people already immune and a low R0 with few
+give the same fall. What shapes the curve is the effective reproduction
+number on the first day of each part:
+
+```{r methods-reff}
+reff <- sapply(by_method, function(f) round(f$parts$Reff, 2))
+rownames(reff) <- paste("part", by_method[[1]]$parts$part)
+reff
+```
+
+In part 3, R0 ranges from `r min(tab$R0[tab$part == 3])` to
+`r max(tab$R0[tab$part == 3])` across the methods, while Reff is
+`r paste(range(reff["part 3", colnames(reff) != "ABC_MCMC"]), collapse = " to ")`
+for all but ABC-MCMC, whose fits are the poorest on this curve (see the scores
+below).
+
+The epidemic each method's fits imply, and how close it comes to the counts:
+
 ```{r methods-plot, fig.height = 8}
 runs_m <- lapply(by_method, recover_curve)
 op <- par(mfrow = c(3, 2), mar = c(3, 4, 3, 1))
@@ -226,6 +246,11 @@ fit_sir  <- calibrate_curve(u$admissions, u$date, model = "SIR",  known = known_
 fit_seir
 fit_sir
 ```
+
+The two models agree on the rise. They assume different infectious periods
+(4 days after a latent period of 5.2 days in the SEIR model, 7.5 days in the
+SIR model; `known_values()`), so the same curve gives different values of R0
+later on.
 
 ```{r utah-plot, fig.height = 9}
 utah <- subset(interventions, outbreak == "Utah COVID-19")
@@ -274,8 +299,10 @@ The same options go to `calibrate_curve(smoothing = )`, for example
 | `known`, or `n`, `recov`, `incub` | the known values, for example `known_values("COVID-19", "SEIR")` |
 | `crate` | a contact rate known from other data (optional) |
 
-## Session
+## Versions
 
 ```{r session, cache = FALSE}
-sessionInfo()
+cat(R.version.string, "\n")
+pk <- c("epiworldRcalibrate", "epiworldR", "reticulate", "DEoptim", "segmented")
+data.frame(package = pk, version = vapply(pk, function(p) as.character(packageVersion(p)), ""), row.names = NULL)
 ```

@@ -6,6 +6,14 @@
 \usage{
 pretrained_sir_calibrator(model_dir = NULL)
 }
+\arguments{
+\item{model_dir}{Directory of the model; \code{NULL} uses the one shipped with
+the package.}
+}
+\value{
+A \code{calibrator}; use it with \code{\link[=calibrate]{calibrate()}} and the known values \code{n}
+and \code{recov}.
+}
 \description{
 This is a compatibility adapter for the already-trained 61-day SIR model.
 It is separate from the generic BiLSTM engine because the original checkpoint

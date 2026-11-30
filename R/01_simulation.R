@@ -195,9 +195,9 @@ read_training_data <- function(
     observation_file,
     type = "generic"
 ) {
-  parameters <- read.csv(parameter_file, check.names = FALSE)
+  parameters <- utils::read.csv(parameter_file, check.names = FALSE)
   observations <- as.matrix(
-    read.csv(observation_file, check.names = FALSE)
+    utils::read.csv(observation_file, check.names = FALSE)
   )
 
   new_training_data(
@@ -407,10 +407,10 @@ sample_sir_theta <- function(n_sims, p) {
 
     z <- data.frame(
       n = sample(p$n[1]:p$n[2], n_draw, replace = TRUE),
-      recov = runif(n_draw, p$recov[1], p$recov[2]),
-      preval = runif(n_draw, p$preval[1], p$preval[2]),
-      crate = runif(n_draw, p$crate[1], p$crate[2]),
-      R0 = runif(n_draw, p$R0[1], p$R0[2])
+      recov = stats::runif(n_draw, p$recov[1], p$recov[2]),
+      preval = stats::runif(n_draw, p$preval[1], p$preval[2]),
+      crate = stats::runif(n_draw, p$crate[1], p$crate[2]),
+      R0 = stats::runif(n_draw, p$R0[1], p$R0[2])
     )
 
     z$ptran <- z$R0 * z$recov / z$crate
@@ -423,7 +423,7 @@ sample_sir_theta <- function(n_sims, p) {
   out$initial_infected <- pmax(1L, round(out$preval * out$n))
   if (!is.null(p$report_rate)) out$report_rate <- log_uniform(n_sims, p$report_rate)
   if (!is.null(p$overdispersion)) out$overdispersion <- log_uniform(n_sims, p$overdispersion)
-  if (!is.null(p$weekday_sd)) out$weekday_sd <- runif(n_sims, p$weekday_sd[1], p$weekday_sd[2])
+  if (!is.null(p$weekday_sd)) out$weekday_sd <- stats::runif(n_sims, p$weekday_sd[1], p$weekday_sd[2])
   out
 }
 
@@ -550,10 +550,10 @@ seir_simulator <- function(
   sample_parameters <- function(n_sims) {
     theta <- data.frame(
       n = sample(p$n[1]:p$n[2], n_sims, replace = TRUE),
-      recov = runif(n_sims, p$recov[1], p$recov[2]),
-      crate = runif(n_sims, p$crate[1], p$crate[2]),
-      incub = runif(n_sims, p$incub[1], p$incub[2]),
-      R0 = runif(n_sims, p$R0[1], p$R0[2])
+      recov = stats::runif(n_sims, p$recov[1], p$recov[2]),
+      crate = stats::runif(n_sims, p$crate[1], p$crate[2]),
+      incub = stats::runif(n_sims, p$incub[1], p$incub[2]),
+      R0 = stats::runif(n_sims, p$R0[1], p$R0[2])
     )
     theta$initial_infected <- if (is.null(p$preval)) {
       sample(p$initial_infected[1]:p$initial_infected[2], n_sims, replace = TRUE)
@@ -566,7 +566,7 @@ seir_simulator <- function(
     if (!is.null(p$report_rate)) theta$report_rate <- log_uniform(n_sims, p$report_rate)
     if (!is.null(p$overdispersion)) theta$overdispersion <- log_uniform(n_sims, p$overdispersion)
     if (!is.null(p$weekday_sd)) {
-      theta$weekday_sd <- runif(n_sims, p$weekday_sd[1], p$weekday_sd[2])
+      theta$weekday_sd <- stats::runif(n_sims, p$weekday_sd[1], p$weekday_sd[2])
     }
     theta
   }

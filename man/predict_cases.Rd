@@ -33,7 +33,7 @@ of the daily new infectious (\verb{new_*}) and the number infectious
 (\verb{infected_*}).
 }
 \description{
-Turns a \link{window_fit} (from \code{\link[=calibrate]{calibrate()}} with \code{\link[=window_calibrator]{window_calibrator()}} or
+Turns a \code{window_fit} (from \code{\link[=calibrate]{calibrate()}} with \code{\link[=window_calibrator]{window_calibrator()}} or
 \code{\link[=window_baselines]{window_baselines()}}) into 95\% bands of the daily new infectious people and
 of the number currently infectious, for the window and \code{ahead} days after it.
 }
@@ -43,8 +43,9 @@ of the number currently infectious, for the window and \code{ahead} days after i
 the estimated starting state, with parameters drawn from the method's
 uncertainty (the BiLSTM's R0 range, the ABC posterior; one parameter set
 for DE and Nelder-Mead).
-\item \code{method = "renewal"}: the renewal equation C_t = R0 (S_{t-1}/n) sum_k g_k
-C_{t-k} (g: the model's generation interval), one curve per draw, with a
+\item \code{method = "renewal"}: the renewal equation
+\verb{C_t = R0 (S_(t-1) / n) sum_k g_k C_(t-k)} (g: the model's generation
+interval), one curve per draw, with a
 Poisson count around it on each day. It gives the model's average curve and
 is about 200 times faster.
 }

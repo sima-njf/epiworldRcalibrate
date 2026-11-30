@@ -255,6 +255,9 @@ print.calibration_result <- function(x, ...) {
 #'
 #' Works for both structured benchmark results and simple named numeric outputs
 #' such as the BiLSTM adapter.
+#' @param x A calibration result, such as a `window_fit` or the output of
+#'   [calibrate()].
+#' @return A named numeric vector of estimates.
 #' @export
 calibration_estimate <- function(x) {
   if (inherits(x, "calibration_result")) return(x$estimate)
@@ -954,6 +957,11 @@ make_calibrator <- function(
 #' calibrators. Add the user's primary method (e.g. BiLSTM or Transformer) to
 #' this list before calling `compare_calibrators()`.
 #'
+#' @inheritParams make_calibrator
+#' @param type Label of the epidemic model (by default that of `simulator`).
+#' @param abc_mcmc_args,abc_smc_args,nm_args,de_args Extra tuning arguments
+#'   for each method, passed to [make_calibrator()].
+#' @return A named list of four `calibrator` objects.
 #' @export
 baseline_calibrators <- function(
     simulator,
