@@ -134,7 +134,7 @@ print.window_fit <- function(x, ...) {
 
 # The any-length BiLSTM ---------------------------------------------------------
 
-#' The any-length BiLSTM calibrator for windows of daily new infections
+#' DeepIMC: the trained calibrator for windows of daily new infections
 #'
 #' Estimates R0, ptran, crate and the state on the first day of the window (the
 #' shares exposed, infectious and recovered) from a window of daily new

@@ -231,9 +231,11 @@ print.intervention_effect <- function(x, ...) {
 #' @export
 plot.intervention_effect <- function(x, main = NULL, xlab = "", ylab = "Daily count", ...) {
   b <- x$bands; s <- x$summary
-  top <- max(c(b$observed, b$fit_upper, b$without_upper), na.rm = TRUE) * 1.08
+  op <- graphics::par(mar = pmax(graphics::par("mar"), c(0, 0, 4.4, 0))); on.exit(graphics::par(op))
+  top <- max(c(b$observed, b$fit_upper, b$without_upper), na.rm = TRUE) * 1.45
   graphics::plot(b$date, b$observed, type = "n", ylim = c(0, top), xlab = xlab, ylab = ylab, bty = "n", las = 1,
-                 main = if (is.null(main)) paste(x$method, x$model, "- the epidemic without the change") else main, ...)
+                 main = "", ...)
+  graphics::title(if (is.null(main)) paste(x$method, x$model, "- the epidemic without the change") else main, line = 2.6)
   .grid(x = FALSE)
   band <- function(z, lo, md, hi, col) {
     graphics::polygon(c(z$date, rev(z$date)), c(z[[lo]], rev(z[[hi]])), col = grDevices::adjustcolor(col, 0.25), border = NA)
@@ -245,16 +247,15 @@ plot.intervention_effect <- function(x, main = NULL, xlab = "", ylab = "Daily co
   graphics::abline(v = s$cut, lty = 2, col = .COL$ink)
   has_m <- !is.na(s$measure)
   if (has_m) graphics::abline(v = s$measure_date, lty = 3, lwd = 1.6, col = .COL_MEASURE[["restriction"]])
-  graphics::legend("topleft", bty = "n", cex = 0.75, lwd = c(2, 2, NA, 1, if (has_m) 1.6), lty = c(1, 1, NA, 2, if (has_m) 3),
-                   pch = c(NA, NA, 16, NA, if (has_m) NA),
-                   col = c(.COL$bilstm, "#c0306a", .COL$ink, .COL$ink, if (has_m) .COL_MEASURE[["restriction"]]),
-                   legend = c("each part's fit (median, 95% band)", "part before the cut run on: without the change",
-                              "observed counts", "cut", if (has_m) "measure"))
+  .top_legend(lwd = c(2, 2, NA, 1, if (has_m) 1.6), lty = c(1, 1, NA, 2, if (has_m) 3),
+              pch = c(NA, NA, 16, NA, if (has_m) NA),
+              col = c(.COL$bilstm, "#c0306a", .COL$ink, .COL$ink, if (has_m) .COL_MEASURE[["restriction"]]),
+              legend = c("model of each part", "without the change", "counts", "cut", if (has_m) "measure"))
   f <- function(v) formatC(round(v), format = "d", big.mark = ",")
-  graphics::mtext(sprintf("After the cut: %s cases observed, %s expected without the change (95%% %s to %s): %.0f%% averted",
-                          f(s$observed_after), f(s$expected_without), f(s$expected_lower), f(s$expected_upper),
-                          s$averted_pct), side = 3, line = 0.2, adj = 0, cex = 0.72, col = .COL$other)
-  if (has_m) graphics::mtext(paste("Measure:", format(s$measure_date), s$measure), side = 1, line = 2.6, adj = 0,
-                             cex = 0.62, col = .COL$other)
+  short <- function(t, k) if (nchar(t) > k) paste0(substr(t, 1, k - 3), "...") else t
+  if (has_m) graphics::mtext(short(paste0("Measure, ", .date_label(s$measure_date), ": ", s$measure), 62),
+                             side = 3, line = 1.25, cex = 0.72, col = .COL$other)
+  graphics::mtext(sprintf("%.0f%% averted: %s cases observed, %s expected", s$averted_pct, f(s$observed_after),
+                          f(s$expected_without)), side = 3, line = 0.3, cex = 0.72, col = .COL$other)
   invisible(x)
 }

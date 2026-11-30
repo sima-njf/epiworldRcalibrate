@@ -1,5 +1,7 @@
 ---
 title: "Calibrating a window with DeepIMC and the standard methods"
+description: >
+  The five calibration methods on simulated SEIR and SIR windows whose true parameters we know: how to call them, read their output and compare them.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Calibrating a window with DeepIMC and the standard methods}

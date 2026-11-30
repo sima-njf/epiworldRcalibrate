@@ -1,5 +1,7 @@
 ---
 title: "Real epidemic curves: smoothing, splitting and recovering the curve"
+description: >
+  Real outbreaks: the data in the package, smoothing and splitting a curve, checking the fit by running the model again, and the five methods on a real curve.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Real epidemic curves: smoothing, splitting and recovering the curve}
@@ -135,9 +137,12 @@ line with the growth rate of each part (blue), and the breakpoints (dashed).
 `interventions` adds the known measures as numbered dotted lines, listed under
 the plot:
 
-```{r split-plot, fig.height = 5}
+```{r split-measures, results = "asis"}
 hk <- subset(interventions, outbreak == "Hong Kong SARS 2003")
-data.frame(date = hk$date, measure = substr(hk$measure, 1, 75), kind = hk$kind)
+knitr::kable(hk[, c("date", "measure", "kind")], row.names = FALSE)
+```
+
+```{r split-plot, fig.height = 5}
 par(mar = c(7, 4, 3, 1))
 plot(s, interventions = hk, main = "Hong Kong SARS 2003")
 ```

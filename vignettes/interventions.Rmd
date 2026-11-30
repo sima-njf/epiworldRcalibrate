@@ -1,5 +1,7 @@
 ---
 title: "Interventions: where the curve changed, and the epidemic without the measure"
+description: >
+  Where a curve changed after a measure such as a lockdown, how transmission changed, and how many cases the change averted, for 27 COVID-19 waves of 2020.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Interventions: where the curve changed, and the epidemic without the measure}
@@ -58,18 +60,25 @@ table(covid_waves_2020$wave)
 #>             2126              153               92
 nz <- subset(covid_waves_2020, region == "New Zealand")
 nz_measures <- subset(interventions, outbreak == "New Zealand COVID-19")
-nz_measures[, c("date", "measure", "kind", "scope")]
-#>          date                                                                                    measure
-#> 80 2020-03-21                                                  Gatherings of more than 100 people banned
-#> 81 2020-03-23 Some workplaces closed; gatherings of more than 10 people banned; stay-at-home requirement
-#> 82 2020-03-24                                                                         All schools closed
-#> 83 2020-03-25                                                            Non-essential workplaces closed
-#>           kind    scope
-#> 80 restriction national
-#> 81 restriction national
-#> 82 restriction national
-#> 83 restriction national
 ```
+
+The measures in New Zealand before and during this wave:
+
+
+``` r
+knitr::kable(nz_measures[, c("date", "measure", "kind", "scope")], row.names = FALSE)
+```
+
+
+
+|date       |measure                                                                                    |kind        |scope    |
+|:----------|:------------------------------------------------------------------------------------------|:-----------|:--------|
+|2020-03-21 |Gatherings of more than 100 people banned                                                  |restriction |national |
+|2020-03-23 |Some workplaces closed; gatherings of more than 10 people banned; stay-at-home requirement |restriction |national |
+|2020-03-24 |All schools closed                                                                         |restriction |national |
+|2020-03-25 |Non-essential workplaces closed                                                            |restriction |national |
+
+
 
 ## 1. Where did the curve change?
 

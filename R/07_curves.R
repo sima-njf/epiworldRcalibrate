@@ -464,26 +464,49 @@ run_epidemic <- recover_curve
   m[order(m$date), , drop = FALSE]
 }
 
+# A date as "25 Mar 2020", or a day of a curve without dates as "day 31".
+.date_label <- function(d) if (inherits(d, "Date")) format(d, "%d %b %Y") else paste("day", d)
+
 # The numbered measures under the plot, two per line.
 .list_measures <- function(m) {
   if (is.null(m) || !nrow(m)) return(invisible(NULL))
-  txt <- paste0(seq_len(nrow(m)), ": ", format(m$date), " ", m$measure)
-  txt <- ifelse(nchar(txt) > 70, paste0(substr(txt, 1, 67), "..."), txt)
-  lines <- vapply(split(txt, ceiling(seq_along(txt) / 2)), paste, "", collapse = "    ")
-  for (j in seq_along(lines)) graphics::mtext(lines[j], side = 1, line = 2.2 + 0.75 * j, adj = 0, cex = 0.6, col = .COL$other)
+  txt <- paste0(seq_len(nrow(m)), ": ", .date_label(m$date), "  ", m$measure)
+  txt <- ifelse(nchar(txt) > 62, paste0(substr(txt, 1, 59), "..."), txt)
+  lines <- vapply(split(txt, ceiling(seq_along(txt) / 2)), paste, "", collapse = "     ")
+  for (j in seq_along(lines))
+    graphics::mtext(lines[j], side = 1, line = 1.9 + 0.8 * j, adj = 0, cex = 0.62, col = .COL$other)
   invisible(m)
 }
 
 .COL_MEASURE <- c(restriction = "#c2410c", relaxation = "#15803d", other = "#7c3aed")
-# Vertical lines at known measures inside the x range, numbered at the top; returns the measures drawn.
-.draw_measures <- function(m, xlim, top) {
-  if (is.null(m) || !nrow(m)) return(invisible(NULL))
+# The known measures inside the x range: dotted vertical lines, numbered just above the plot.
+.measures_in <- function(m, xlim) {
+  if (is.null(m) || !nrow(m)) return(NULL)
   m <- m[as.numeric(m$date) >= xlim[1] & as.numeric(m$date) <= xlim[2], , drop = FALSE]
-  if (!nrow(m)) return(invisible(NULL))
-  col <- ifelse(m$kind %in% names(.COL_MEASURE), .COL_MEASURE[m$kind], .COL_MEASURE[["other"]])
+  if (nrow(m)) m else NULL
+}
+.measure_col <- function(m) ifelse(m$kind %in% names(.COL_MEASURE), .COL_MEASURE[m$kind], .COL_MEASURE[["other"]])
+.draw_measures <- function(m) {
+  if (is.null(m)) return(invisible(NULL))
+  col <- .measure_col(m)
   graphics::abline(v = m$date, col = col, lty = 3, lwd = 1.6)
-  graphics::text(m$date, top, seq_len(nrow(m)), col = col, cex = 0.75, font = 2, pos = 4, offset = 0.2)
+  graphics::mtext(seq_len(nrow(m)), side = 3, at = as.numeric(m$date), line = 0.1, cex = 0.7, font = 2, col = col)
   invisible(m)
+}
+
+# Margins for a plot with a title, the measure numbers above it and the list of measures under it; returns the old
+# settings, to restore on exit.
+.curve_margins <- function(m) {
+  mar <- graphics::par("mar")
+  rows <- if (is.null(m)) 0 else ceiling(nrow(m) / 2)
+  graphics::par(mar = c(max(mar[1], if (rows) 2.6 + 0.8 * rows else 2.5), mar[2], max(mar[3], 3.4), mar[4]))
+}
+
+# A legend in the empty space above the data, on a white background so that lines behind it do not show.
+.top_legend <- function(...) {
+  args <- list(...)
+  graphics::legend("topright", bty = "o", bg = "white", box.col = "white", cex = 0.72, inset = c(0.01, 0.02),
+                   ncol = if (length(args$legend) > 3) 2 else 1, x.intersp = 0.6, ...)
 }
 
 #' @param x A `curve_run`.
@@ -498,9 +521,12 @@ run_epidemic <- recover_curve
 #' @export
 plot.curve_run <- function(x, interventions = NULL, smoothed = TRUE, main = NULL, xlab = "", ylab = "Daily count", ...) {
   fit <- attr(x, "fit"); d <- as.data.frame(x)
-  top <- max(c(fit$cases, d$upper), na.rm = TRUE) * 1.08
+  m <- .measures_in(.as_measures(interventions), range(as.numeric(fit$dates)))
+  op <- .curve_margins(m); on.exit(graphics::par(op))
+  top <- max(c(fit$cases, d$upper), na.rm = TRUE) * 1.38
   graphics::plot(fit$dates, fit$cases, type = "n", ylim = c(0, top), xlab = xlab, ylab = ylab, bty = "n", las = 1,
-                 main = if (is.null(main)) paste(fit$method, fit$model, "fit of each part") else main, ...)
+                 main = "", ...)
+  graphics::title(if (is.null(main)) paste(fit$method, fit$model, "fit of each part") else main, line = 1.6)
   .grid(x = FALSE)
   band <- function(z, col) {
     graphics::polygon(c(z$date, rev(z$date)), c(z$lower, rev(z$upper)), col = grDevices::adjustcolor(col, 0.25), border = NA)
@@ -515,17 +541,15 @@ plot.curve_run <- function(x, interventions = NULL, smoothed = TRUE, main = NULL
   if (sm) graphics::lines(fit$dates, fit$smoothed, col = .COL$other, lwd = 1)
   multi <- nrow(fit$parts) > 1
   if (multi) graphics::abline(v = fit$dates[fit$parts$start[-1]], lty = 2, col = .COL$ink)
-  m <- .draw_measures(.as_measures(interventions), range(as.numeric(fit$dates)), top)
+  .draw_measures(m)
   ron <- any(d$what == "run on"); km <- !is.null(m)
-  graphics::legend("topright", bty = "n", cex = 0.75, inset = c(0, 0.04),
-                   lwd = c(2, if (ron) 2, NA, if (sm) 1, if (multi) 1, if (km) 1.6),
-                   lty = c(1, if (ron) 1, NA, if (sm) 1, if (multi) 2, if (km) 3),
-                   pch = c(NA, if (ron) NA, 16, if (sm) NA, if (multi) NA, if (km) NA),
-                   col = c(.COL$bilstm, if (ron) "#c0306a", .COL$ink, if (sm) .COL$other, if (multi) .COL$ink,
-                           if (km) .COL_MEASURE[["restriction"]]),
-                   legend = c("each part calibrated (median, 95% band)", if (ron) "run on without the change",
-                              "observed counts", if (sm) "smoothed counts", if (multi) "breakpoints",
-                              if (km) "known measures (numbered)"))
+  .top_legend(lwd = c(2, if (ron) 2, NA, if (sm) 1, if (multi) 1, if (km) 1.6),
+              lty = c(1, if (ron) 1, NA, if (sm) 1, if (multi) 2, if (km) 3),
+              pch = c(NA, if (ron) NA, 16, if (sm) NA, if (multi) NA, if (km) NA),
+              col = c(.COL$bilstm, if (ron) "#c0306a", .COL$ink, if (sm) .COL$other, if (multi) .COL$ink,
+                      if (km) .COL_MEASURE[["restriction"]]),
+              legend = c("model (median, 95% band)", if (ron) "part run on, no change", "counts",
+                         if (sm) "smoothed counts", if (multi) "breakpoints", if (km) "measures (numbered)"))
   .list_measures(m)
   invisible(x)
 }
@@ -541,9 +565,12 @@ plot.curve_fit <- function(x, interventions = NULL, n = 500L, run_on = FALSE, ..
 #' @rdname split_curve
 #' @export
 plot.curve_split <- function(x, interventions = NULL, main = "Segmented regression", xlab = "", ylab = "Daily count", ...) {
-  top <- max(c(x$cases, x$fitted), na.rm = TRUE) * 1.1
+  m <- .measures_in(.as_measures(interventions), range(as.numeric(x$dates)))
+  op <- .curve_margins(m); on.exit(graphics::par(op))
+  top <- max(c(x$cases, x$fitted), na.rm = TRUE) * 1.6
   graphics::plot(x$dates, x$cases, type = "n", ylim = c(0, top), xlab = xlab, ylab = ylab, bty = "n", las = 1,
-                 main = main, ...)
+                 main = "", ...)
+  graphics::title(main, line = 1.6)
   .grid(x = FALSE)
   graphics::points(x$dates, x$cases, pch = 16, cex = 0.45, col = .COL$ink)
   graphics::lines(x$dates, .ma7(x$cases), col = .COL$other, lwd = 1)
@@ -552,15 +579,16 @@ plot.curve_split <- function(x, interventions = NULL, main = "Segmented regressi
   if (K) graphics::abline(v = x$dates[x$breakpoints$day], lty = 2, col = .COL$ink)
   slope <- c(if (K) x$breakpoints$growth_before else NULL, if (K) utils::tail(x$breakpoints$growth_after, 1) else NULL)
   if (!K) slope <- log(max(x$fitted[length(x$fitted)], 1e-9) / max(x$fitted[1], 1e-9)) / max(1, length(x$fitted) - 1)
+  .draw_measures(m)
+  .top_legend(lwd = c(NA, 1, 2, if (K) 1, if (!is.null(m)) 1.6), lty = c(NA, 1, 1, if (K) 2, if (!is.null(m)) 3),
+              pch = c(16, NA, NA, if (K) NA, if (!is.null(m)) NA),
+              col = c(.COL$ink, .COL$other, .COL$bilstm, if (K) .COL$ink, if (!is.null(m)) .COL_MEASURE[["restriction"]]),
+              legend = c("daily counts", "7-day average", "regression", if (K) "breakpoints",
+                         if (!is.null(m)) "measures (numbered)"))
+  # The growth rate of each part, written over the part, under the legend's height.
   mid <- (x$parts$start + x$parts$end) / 2
-  graphics::text(x$dates[round(mid)], top * 0.97, sprintf("%+.3f/day", slope), cex = 0.7, col = .COL$bilstm)
-  m <- .draw_measures(.as_measures(interventions), range(as.numeric(x$dates)), top * 0.9)
-  graphics::legend("topright", bty = "n", cex = 0.75, inset = c(0, 0.06),
-                   lwd = c(NA, 1, 2, if (K) 1, if (!is.null(m)) 1.6), lty = c(NA, 1, 1, if (K) 2, if (!is.null(m)) 3),
-                   pch = c(16, NA, NA, if (K) NA, if (!is.null(m)) NA),
-                   col = c(.COL$ink, .COL$other, .COL$bilstm, if (K) .COL$ink, if (!is.null(m)) .COL_MEASURE[["restriction"]]),
-                   legend = c("daily counts", "7-day average", "regression (growth rate per day above)",
-                              if (K) "breakpoints", if (!is.null(m)) "known measures (numbered)"))
+  graphics::text(x$dates[round(mid)], max(c(x$cases, x$fitted), na.rm = TRUE) * 1.08, sprintf("%+.2f/day", slope),
+                 cex = 0.72, col = .COL$bilstm, font = 2)
   .list_measures(m)
   invisible(x)
 }

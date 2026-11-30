@@ -14,10 +14,11 @@
 
 .COL <- list(bilstm = "#2a78d6", other = "#52514e", truth = "#eb6834", ink = "#0b0b0b", grid = "#e4e3df")
 .method_col <- function(m) ifelse(grepl("^(BiLSTM|DeepIMC)", m), .COL$bilstm, .COL$other)
+# Light grid lines at the axis ticks.
 .grid <- function(x = TRUE, y = TRUE) {
   u <- graphics::par("usr")
-  if (y) graphics::abline(h = pretty(u[3:4]), col = .COL$grid, lwd = 1)
-  if (x) graphics::abline(v = pretty(u[1:2]), col = .COL$grid, lwd = 1)
+  if (y) { h <- graphics::axTicks(2); graphics::abline(h = h[h >= u[3] & h <= u[4]], col = .COL$grid, lwd = 1) }
+  if (x) { v <- graphics::axTicks(1); graphics::abline(v = v[v >= u[1] & v <= u[2]], col = .COL$grid, lwd = 1) }
 }
 
 #' Plot the 95% bands of several methods
@@ -54,7 +55,7 @@ plot_bands <- function(bands, future = NULL, what = c("new", "infected"), truth 
   cols <- paste0(what, c("_median", "_lower", "_upper"))
   ylim <- range(c(0, y, unlist(lapply(bands, function(b) b[, cols]))), na.rm = TRUE)
   nrow <- ceiling(length(bands) / ncol)
-  op <- graphics::par(mfrow = c(nrow, ncol), mar = c(4, 4, 3.2, 0.8), mgp = c(2.4, 0.7, 0), las = 1)
+  op <- graphics::par(mfrow = c(nrow, ncol), mar = c(4, 4, 4.4, 0.8), mgp = c(2.4, 0.7, 0), las = 1)
   on.exit(graphics::par(op))
   scores <- list()
   for (m in names(bands)) {
@@ -73,10 +74,11 @@ plot_bands <- function(bands, future = NULL, what = c("new", "infected"), truth 
     s_a <- if (any(!inw)) score_band(b, y[days][!inw], days[!inw], what) else c(coverage = NA, interval_score = NA)
     scores[[m]] <- data.frame(method = m, coverage = s_w[["coverage"]], interval_score = s_w[["interval_score"]],
                               coverage_ahead = s_a[["coverage"]], interval_score_ahead = s_a[["interval_score"]])
-    graphics::title(m, adj = 0, line = 1.9, cex.main = 1.05, font.main = 2)
-    graphics::mtext(sprintf("window: coverage %.0f%%, IS %.3g%s", s_w[["coverage"]], s_w[["interval_score"]],
-                            if (any(!inw)) sprintf(" | after: coverage %.0f%%", s_a[["coverage"]]) else ""),
-                    side = 3, adj = 0, line = 0.6, cex = 0.72, col = .COL$other)
+    graphics::title(m, adj = 0, line = 2.6, cex.main = 1.05, font.main = 2)
+    graphics::mtext(sprintf("window: coverage %.0f%%, IS %.3g", s_w[["coverage"]], s_w[["interval_score"]]),
+                    side = 3, adj = 0, line = 1.3, cex = 0.72, col = .COL$other)
+    if (any(!inw)) graphics::mtext(sprintf("after it: coverage %.0f%%, IS %.3g", s_a[["coverage"]], s_a[["interval_score"]]),
+                                   side = 3, adj = 0, line = 0.35, cex = 0.72, col = .COL$other)
   }
   invisible(do.call(rbind, scores))
 }

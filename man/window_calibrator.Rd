@@ -2,7 +2,7 @@
 % Please edit documentation in R/04_windows.R
 \name{window_calibrator}
 \alias{window_calibrator}
-\title{The any-length BiLSTM calibrator for windows of daily new infections}
+\title{DeepIMC: the trained calibrator for windows of daily new infections}
 \usage{
 window_calibrator(
   model = c("SEIR", "SIR"),

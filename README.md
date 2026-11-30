@@ -1,4 +1,4 @@
-# epiworldRcalibrate
+# epiworldRcalibrate <img src="man/figures/logo.svg" align="right" height="139" alt="epiworldRcalibrate logo" />
 
 <!-- badges: start -->
 
@@ -39,6 +39,11 @@ What it can do:
 * **Use real data.** The outbreaks of the paper (COVID-19, influenza, SARS,
   Ebola, MERS, smallpox, measles) and the dates of their measures are included
   and load with `data()`.
+
+New here? Start with the guide
+[Calibrating a window](https://sima-njf.github.io/epiworldRcalibrate/articles/calibrating-windows.html),
+then [Real curves](https://sima-njf.github.io/epiworldRcalibrate/articles/real-curves.html)
+and [Interventions](https://sima-njf.github.io/epiworldRcalibrate/articles/interventions.html).
 
 ## Installation
 
@@ -89,6 +94,12 @@ summary(fits)
 plot(fits)
 ```
 
+The five methods on a simulated SEIR window (dots) and the 14 days after it
+(circles): the line is the middle of 200 runs of the calibrated model and the
+shaded area their 95% band.
+
+![The fits of the five methods on one window](man/figures/readme-methods.png)
+
 ## Calibrate a whole curve, with or without smoothing and splitting
 
 ```r
@@ -121,6 +132,12 @@ eff <- intervention_effect(fit, interventions = interventions, outbreak = "New Z
 eff          # R0 and Reff before and after, cases expected without the measure, cases averted
 plot(eff)
 ```
+
+New Zealand, first wave of 2020: the growth fell 4 days after non-essential
+workplaces closed. Run on without the change (pink), the model expects about
+8,650 cases after the cut; 1,055 were observed, so about 88% were averted.
+
+![The epidemic in New Zealand with and without the change](man/figures/readme-intervention.png)
 
 ## The main functions
 

@@ -1,5 +1,7 @@
 ---
 title: "Interventions: where the curve changed, and the epidemic without the measure"
+description: >
+  Where a curve changed after a measure such as a lockdown, how transmission changed, and how many cases the change averted, for 27 COVID-19 waves of 2020.
 output: rmarkdown::html_vignette
 vignette: >
   %\VignetteIndexEntry{Interventions: where the curve changed, and the epidemic without the measure}
@@ -61,7 +63,12 @@ data(interventions)
 table(covid_waves_2020$wave)
 nz <- subset(covid_waves_2020, region == "New Zealand")
 nz_measures <- subset(interventions, outbreak == "New Zealand COVID-19")
-nz_measures[, c("date", "measure", "kind", "scope")]
+```
+
+The measures in New Zealand before and during this wave:
+
+```{r data-table, results = "asis"}
+knitr::kable(nz_measures[, c("date", "measure", "kind", "scope")], row.names = FALSE)
 ```
 
 ## 1. Where did the curve change?
