@@ -17,25 +17,28 @@
 
 <!-- badges: end -->
 
-**epiworldRcalibrate** calibrates the SEIR and SIR agent-based models of
-[epiworldR](https://github.com/UofUEpiBio/epiworldR) from daily counts of new
-infections, cases or hospital admissions.
+**epiworldRcalibrate** finds the parameters of an epidemic model from the
+daily number of new cases. It works with the SEIR and SIR agent-based models
+of [epiworldR](https://github.com/UofUEpiBio/epiworldR). Give it the daily
+counts (of new infections, cases or hospital admissions) and it estimates R0
+(how many people one case infects) and the state of the epidemic.
 
-* **DeepIMC**, a trained bidirectional LSTM shipped with the package,
-  calibrates a window of 15 to 365 days from any part of an epidemic in well
-  under a second, with a 95% range for R0 and the state of the epidemic on
-  the first day of the window.
-* The four standard methods it is compared with in the paper, **ABC-SMC**,
-  **ABC-MCMC**, **differential evolution** and **Nelder-Mead**, are set up the
-  same way and called through the same function.
-* Whole curves can be calibrated **with or without smoothing** and **with or
-  without splitting** them where their growth rate changes (segmented
-  regression), and the epidemic the estimates imply can be **recovered** by
-  running the agent-based model again.
-* **Interventions**: find the breakpoint that follows a known measure, and the
-  cases expected without the measure.
-* **Real data**: the curves of the paper (COVID-19, influenza, SARS, Ebola,
-  MERS, smallpox, measles) and their dated measures, loaded with `data()`.
+What it can do:
+
+* **Calibrate in under a second with DeepIMC.** DeepIMC is a neural network,
+  trained in advance and included in the package. It reads 15 to 365 days of
+  counts from any part of an epidemic, and gives R0 with a 95% range.
+* **Compare with four standard methods**: ABC-SMC, ABC-MCMC, differential
+  evolution and Nelder-Mead. All five methods are called with the same
+  function.
+* **Handle whole real curves.** You can smooth the counts or not, and cut the
+  curve where its growth changes or not; each part then gets its own R0. The
+  package runs the model again to show whether the estimates match the counts.
+* **Study interventions.** Find where the curve changed after a measure such
+  as a lockdown, and estimate how many cases the change averted.
+* **Use real data.** The outbreaks of the paper (COVID-19, influenza, SARS,
+  Ebola, MERS, smallpox, measles) and the dates of their measures are included
+  and load with `data()`.
 
 ## Installation
 
@@ -44,15 +47,29 @@ infections, cases or hospital admissions.
 remotes::install_github("sima-njf/epiworldRcalibrate", ref = "final-version")
 ```
 
-DeepIMC runs its networks in Python through
-[reticulate](https://rstudio.github.io/reticulate/). The package declares the
-Python packages it needs (torch, numpy, pandas, scikit-learn, joblib), and
-reticulate sets them up the first time DeepIMC is used. To use a Python you
-already have, set `RETICULATE_PYTHON` before loading the package. The four
-standard methods need no Python (differential evolution needs the R package
+DeepIMC runs its neural networks in Python. You do not need to set up Python
+yourself: the first time you use DeepIMC, the package installs what it needs
+(through [reticulate](https://rstudio.github.io/reticulate/)). To use a Python
+you already have, set `RETICULATE_PYTHON` before loading the package. The four
+standard methods do not use Python (differential evolution needs the R package
 `DEoptim`).
 
-## A window, five methods
+## What a method needs
+
+Besides the counts, every method needs three **known values**, which it does
+not estimate:
+
+| Known value | Meaning |
+|---|---|
+| `n` | the number of people the epidemic can reach (the paper uses 10,000) |
+| `recov` | 1 / the number of days a person stays infectious |
+| `incub` | the number of days from infection to becoming infectious (SEIR only) |
+
+`known_values()` gives them for the diseases of the paper, for example
+`known_values("influenza", "SEIR")` gives `n = 10000, recov = 0.25, incub =
+1.4`. You can also give your own: `n = 10000, recov = 1/7, incub = 5`.
+
+## Calibrate a window with one method or all five
 
 ```r
 library(epiworldRcalibrate)
@@ -72,7 +89,7 @@ summary(fits)
 plot(fits)
 ```
 
-## A whole curve: smoothing, splitting, recovering it
+## Calibrate a whole curve, with or without smoothing and splitting
 
 ```r
 data(sars_hongkong_2003)
@@ -92,7 +109,7 @@ run <- recover_curve(fit)
 plot(run, interventions = subset(interventions, outbreak == "Hong Kong SARS 2003"))
 ```
 
-## Interventions
+## Study an intervention
 
 ```r
 data(covid_waves_2020)
