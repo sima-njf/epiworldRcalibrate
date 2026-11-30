@@ -12,7 +12,7 @@ DeepIMC and the four standard methods, for the SEIR and SIR models.
 - [`known_values()`](https://sima-njf.github.io/epiworldRcalibrate/reference/known_values.md)
   : The known values of a disease
 - [`window_calibrator()`](https://sima-njf.github.io/epiworldRcalibrate/reference/window_calibrator.md)
-  : The any-length BiLSTM calibrator for windows of daily new infections
+  : DeepIMC: the trained calibrator for windows of daily new infections
 - [`window_baselines()`](https://sima-njf.github.io/epiworldRcalibrate/reference/window_baselines.md)
   : Standard calibration methods for windows of daily new infections
 - [`calibrate()`](https://sima-njf.github.io/epiworldRcalibrate/reference/calibrate.md)
@@ -21,6 +21,9 @@ DeepIMC and the four standard methods, for the SEIR and SIR models.
   : Extract a point estimate from a calibration result
 
 ## Whole curves: smoothing, splitting, recovering
+
+Calibrate a whole real curve, with or without smoothing and splitting,
+and check the result.
 
 - [`calibrate_curve()`](https://sima-njf.github.io/epiworldRcalibrate/reference/calibrate_curve.md)
   : Calibrate a whole epidemic curve, with or without smoothing and
@@ -37,6 +40,9 @@ DeepIMC and the four standard methods, for the SEIR and SIR models.
 
 ## Interventions
 
+Where the curve changed after a known measure, and the epidemic without
+it.
+
 - [`find_intervention()`](https://sima-njf.github.io/epiworldRcalibrate/reference/find_intervention.md)
   : Find the breakpoint of a curve that follows a known measure
 - [`intervention_effect()`](https://sima-njf.github.io/epiworldRcalibrate/reference/intervention_effect.md)
@@ -45,6 +51,9 @@ DeepIMC and the four standard methods, for the SEIR and SIR models.
   : Plot the epidemic without a measure
 
 ## Predictions and scores
+
+Bands of daily cases from a fit, how well they match the counts, and
+comparisons of methods.
 
 - [`predict_cases()`](https://sima-njf.github.io/epiworldRcalibrate/reference/predict_cases.md)
   : Predict daily cases from a window fit
@@ -65,6 +74,9 @@ DeepIMC and the four standard methods, for the SEIR and SIR models.
   : The draws of fits in the ptran-crate plane
 
 ## Data
+
+Real epidemic curves and the dates of their measures; load them with
+data().
 
 - [`outbreak_data`](https://sima-njf.github.io/epiworldRcalibrate/reference/outbreak_data.md)
   [`covid_admissions_utah`](https://sima-njf.github.io/epiworldRcalibrate/reference/outbreak_data.md)
@@ -99,6 +111,9 @@ DeepIMC and the four standard methods, for the SEIR and SIR models.
   : Windows of real data for calibrate() and compare_methods()
 
 ## Train your own DeepIMC networks
+
+Simulate training data and train or tune networks for other ranges or
+models.
 
 - [`simulate_window_data()`](https://sima-njf.github.io/epiworldRcalibrate/reference/simulate_window_data.md)
   : Simulate training data for an any-length BiLSTM

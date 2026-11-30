@@ -179,15 +179,21 @@ under the plot:
 ``` r
 
 hk <- subset(interventions, outbreak == "Hong Kong SARS 2003")
-data.frame(date = hk$date, measure = substr(hk$measure, 1, 75), kind = hk$kind)
-#>         date                                                                     measure        kind
-#> 1 2003-03-10 Prince of Wales Hospital closes Ward 8A to admission, discharge and visitin restriction
-#> 2 2003-03-27 SARS made a notifiable disease; hospitals stop visits to SARS patients and  restriction
-#> 3 2003-03-29 Classes suspended in all schools (until 21 April); health declarations at t restriction
-#> 4 2003-03-31 Amoy Gardens Block E isolated; close contacts must stay home and report dai restriction
-#> 5 2003-04-03             No visiting in all acute hospital wards; in-patients wear masks restriction
-#> 6 2003-04-10                    Home quarantine of household contacts of confirmed cases restriction
-#> 7 2003-04-25           Home quarantine extended to household contacts of suspected cases restriction
+knitr::kable(hk[, c("date", "measure", "kind")], row.names = FALSE)
+```
+
+| date | measure | kind |
+|:---|:---|:---|
+| 2003-03-10 | Prince of Wales Hospital closes Ward 8A to admission, discharge and visiting after an outbreak among its staff (sick staff isolated from 11 March) | restriction |
+| 2003-03-27 | SARS made a notifiable disease; hospitals stop visits to SARS patients and non-urgent services | restriction |
+| 2003-03-29 | Classes suspended in all schools (until 21 April); health declarations at the border | restriction |
+| 2003-03-31 | Amoy Gardens Block E isolated; close contacts must stay home and report daily | restriction |
+| 2003-04-03 | No visiting in all acute hospital wards; in-patients wear masks | restriction |
+| 2003-04-10 | Home quarantine of household contacts of confirmed cases | restriction |
+| 2003-04-25 | Home quarantine extended to household contacts of suspected cases | restriction |
+
+``` r
+
 par(mar = c(7, 4, 3, 1))
 plot(s, interventions = hk, main = "Hong Kong SARS 2003")
 ```
