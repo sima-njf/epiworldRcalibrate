@@ -63,34 +63,38 @@
 
     
     
-<p>A real epidemic curve is not one window with constant parameters:
-people change their behaviour, measures are taken and lifted, reporting
-has a weekly cycle. This vignette shows how
-<code><a href="../reference/calibrate_curve.html">calibrate_curve()</a></code> handles a whole curve:</p>
-<ul>
+<p>The model keeps its parameters the same over the days it is
+calibrated on. A real epidemic does not: people change their behaviour,
+measures are taken and lifted, and reports have a weekly rhythm. This
+vignette shows how <code><a href="../reference/calibrate_curve.html">calibrate_curve()</a></code> deals with a whole
+real curve, in three steps:</p>
+<ol style="list-style-type: decimal">
 <li>
-<strong>smoothing</strong>: the counts can be smoothed before they
-are calibrated (by default with a centred 7-day moving average) or used
-as they are;</li>
+<strong>Smoothing</strong> (optional): daily counts jump up and
+down, for example because fewer cases are reported at weekends.
+Smoothing replaces each day’s count by an average over nearby days.</li>
 <li>
-<strong>splitting</strong>: the curve can be split where its growth
-rate changes (segmented regression), and each part calibrated on its
-own, or calibrated in one window;</li>
+<strong>Splitting</strong> (optional): the curve is cut on the days
+where its growth changes, and each part is calibrated on its own, with
+its own R0.</li>
 <li>
-<strong>recovering the curve</strong>: <code><a href="../reference/recover_curve.html">recover_curve()</a></code>
-runs the agent-based model again from each part’s estimates, to show the
-epidemic the estimates imply against the counts.</li>
-</ul>
-<p>It uses the real data that come with the package.
-<code><a href="../articles/calibrating-windows.html">vignette("calibrating-windows")</a></code> introduces the five
-calibration methods, and <code><a href="../articles/interventions.html">vignette("interventions")</a></code> uses the
-splits to study interventions.</p>
+<strong>Recovering the curve</strong>: <code><a href="../reference/recover_curve.html">recover_curve()</a></code>
+runs the model again with each part’s estimates, so you can see whether
+the model’s epidemic matches the counts.</li>
+</ol>
+<p>You can switch smoothing and splitting on or off. We use the real
+data that come with the package.
+<code><a href="../articles/calibrating-windows.html">vignette("calibrating-windows")</a></code> explains the five
+calibration methods and the words used here (R0, Reff, known values);
+<code><a href="../articles/interventions.html">vignette("interventions")</a></code> uses the splits to study measures
+such as lockdowns.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://sima-njf.github.io/epiworldRcalibrate/">epiworldRcalibrate</a></span><span class="op">)</span></span></code></pre></div>
 <div class="section level2">
 <h2 id="the-data-in-the-package">The data in the package<a class="anchor" aria-label="anchor" href="#the-data-in-the-package"></a>
 </h2>
-<p>Every dataset is loaded with <code><a href="https://rdrr.io/r/utils/data.html" class="external-link">data()</a></code>:</p>
+<p>Each dataset is loaded with <code><a href="https://rdrr.io/r/utils/data.html" class="external-link">data()</a></code>, for example
+<code>data(sars_hongkong_2003)</code>:</p>
 <table class="table">
 <colgroup>
 <col width="33%">
@@ -185,6 +189,8 @@ splits to study interventions.</p>
 </tr>
 </tbody>
 </table>
+<p>Most datasets have one row per day, with the date and the number of
+new cases:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">sars_hongkong_2003</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">sars_hongkong_2003</span><span class="op">)</span></span>
@@ -195,6 +201,7 @@ splits to study interventions.</p>
 <span><span class="co">#&gt; 4 2003-02-18     1</span></span>
 <span><span class="co">#&gt; 5 2003-02-19     0</span></span>
 <span><span class="co">#&gt; 6 2003-02-20     0</span></span></code></pre></div>
+<p>Six of the outbreaks:</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">show</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>`Baltimore influenza 1918` <span class="op">=</span> <span class="va">flu_baltimore_1918</span>, `Hong Kong SARS 2003` <span class="op">=</span> <span class="va">sars_hongkong_2003</span>,</span>
 <span>             `Toronto SARS 2003` <span class="op">=</span> <span class="va">sars_toronto_2003</span>, `Kikwit Ebola 1995` <span class="op">=</span> <span class="va">ebola_kikwit_1995</span>,</span>
@@ -214,11 +221,13 @@ splits to study interventions.</p>
 <div class="section level2">
 <h2 id="known-values-and-the-effective-population">Known values and the effective population<a class="anchor" aria-label="anchor" href="#known-values-and-the-effective-population"></a>
 </h2>
-<p>Besides the counts, the models need the known values of the disease
-(<code><a href="../articles/calibrating-windows.html">vignette("calibrating-windows")</a></code>).
-<code><a href="../reference/known_values.html">known_values()</a></code> gives those of the paper, from the
-incubation period and serial interval in
-<code>disease_parameters</code>:</p>
+<p>Besides the counts, a method needs three known values: the population
+<code>n</code>, the recovery rate <code>recov</code> (1 / the days a
+person stays infectious) and, for SEIR, the incubation period
+<code>incub</code>. <code><a href="../reference/known_values.html">known_values()</a></code> gives them for each
+disease, from the incubation period and the serial interval (the days
+between one person falling ill and the person they infect falling ill)
+in <code>disease_parameters</code>:</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">disease_parameters</span><span class="op">[</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">4</span><span class="op">]</span></span>
 <span><span class="co">#&gt;     disease incubation serial_interval serial_interval_sd</span></span>
@@ -239,20 +248,25 @@ incubation period and serial interval in
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; $incub</span></span>
 <span><span class="co">#&gt; [1] 6.4</span></span></code></pre></div>
-<p>The networks were trained on populations of 5,000 to 10,000 people.
-As in the paper, every curve is read as the epidemic of an <em>effective
-population</em> of 10,000: the people who could be reached by the
-outbreak the counts come from. A part of a curve with more cases than
-that cannot be calibrated and is skipped with a warning.</p>
+<p>So for SARS the model uses an incubation period of 6.4 days and an
+infectious period of 4 days (<code>recov</code> = 1/4).</p>
+<p><strong>Why n = 10,000?</strong> Hong Kong has millions of people,
+but SARS reached only a small group of them. The networks were trained
+on populations of 5,000 to 10,000. As in the paper, we read every curve
+as the epidemic of 10,000 people: the people the outbreak could reach
+(the <em>effective population</em>). A part of a curve with more than
+10,000 cases cannot be calibrated this way, and
+<code><a href="../reference/calibrate_curve.html">calibrate_curve()</a></code> skips it with a warning.</p>
 </div>
 <div class="section level2">
 <h2 id="splitting-a-curve">Splitting a curve<a class="anchor" aria-label="anchor" href="#splitting-a-curve"></a>
 </h2>
-<p><code><a href="../reference/split_curve.html">split_curve()</a></code> fits a negative binomial regression of the
-daily counts on time whose slope (the growth rate of the log counts per
-day) changes at breakpoints (Muggeo 2003; Kuechenhoff et al. 2021). The
-number of breakpoints, 0 to 5, is chosen by BIC among the fits whose
-parts all have at least 15 days.</p>
+<p><code><a href="../reference/split_curve.html">split_curve()</a></code> finds the days on which the growth of the
+curve changes, the <strong>breakpoints</strong>. It fits a line to the
+logarithm of the counts that is allowed to bend on a few days (a
+<em>segmented regression</em>; Muggeo 2003; Kuechenhoff et al. 2021). It
+tries 0 to 5 bends and keeps the number that describes the curve best
+without too many bends (by BIC). Every part has at least 15 days.</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">s</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/split_curve.html">split_curve</a></span><span class="op">(</span><span class="va">sars_hongkong_2003</span><span class="op">$</span><span class="va">cases</span>, <span class="va">sars_hongkong_2003</span><span class="op">$</span><span class="va">date</span><span class="op">)</span></span>
 <span><span class="va">s</span></span>
@@ -266,9 +280,14 @@ parts all have at least 15 days.</p>
 <span><span class="co">#&gt;     2    23  39 2003-03-09 2003-03-25   17   539</span></span>
 <span><span class="co">#&gt;     3    40  89 2003-03-26 2003-05-14   50   844</span></span>
 <span><span class="co">#&gt;     4    90 107 2003-05-15 2003-06-01   18    26</span></span></code></pre></div>
-<p><code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> shows the counts, the regression and the growth
-rate of each part; <code>interventions</code> marks the known measures
-(here the ones in the package for Hong Kong):</p>
+<p>How to read this: SARS in Hong Kong was split into 4 parts. The
+<strong>growth rate</strong> is per day: +0.23 means the counts grew by
+about 26% a day, and -0.06 that they fell by about 6% a day. The curve
+grew fast until 9 March, more slowly until 26 March, and then fell.</p>
+<p><code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> shows the counts (dots), their 7-day average
+(grey line), the fitted line with the growth rate of each part (blue),
+and the breakpoints (dashed). <code>interventions</code> adds the known
+measures as numbered dotted lines, listed under the plot:</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">hk</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">interventions</span>, <span class="va">outbreak</span> <span class="op">==</span> <span class="st">"Hong Kong SARS 2003"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>date <span class="op">=</span> <span class="va">hk</span><span class="op">$</span><span class="va">date</span>, measure <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/substr.html" class="external-link">substr</a></span><span class="op">(</span><span class="va">hk</span><span class="op">$</span><span class="va">measure</span>, <span class="fl">1</span>, <span class="fl">75</span><span class="op">)</span>, kind <span class="op">=</span> <span class="va">hk</span><span class="op">$</span><span class="va">kind</span><span class="op">)</span></span>
@@ -285,21 +304,30 @@ rate of each part; <code>interventions</code> marks the known measures
 <div class="figure">
 <p><img src="figures/curves-split-plot-1.png" alt="plot of chunk split-plot" width="100%"></p>
 </div>
-<p>For counts by date of report, which have a weekly cycle, use
-<code>weekday = TRUE</code> to add day-of-week effects to the
-regression.</p>
+<p>For counts by date of <strong>report</strong>, which have a weekly
+rhythm, use <code>weekday = TRUE</code>: the split then allows each day
+of the week its own level, so a quiet Sunday is not taken for a
+breakpoint.</p>
 </div>
 <div class="section level2">
 <h2 id="calibrating-a-curve-with-or-without-smoothing-with-or-without-splitting">Calibrating a curve: with or without smoothing, with or without
 splitting<a class="anchor" aria-label="anchor" href="#calibrating-a-curve-with-or-without-smoothing-with-or-without-splitting"></a>
 </h2>
-<p><code><a href="../reference/calibrate_curve.html">calibrate_curve()</a></code> does the split, the smoothing and the
-calibration. Its two switches are <code>split</code> (<code>TRUE</code>,
-<code>FALSE</code>, or the days at which new parts start) and
-<code>smoothing</code> (<code>TRUE</code> or <code>"ma7"</code> for the
-7-day moving average, <code>FALSE</code> or <code>"none"</code> for the
-raw counts, or the other smoothers of <code><a href="../reference/smooth_cases.html">smooth_cases()</a></code>). Here
-are the four combinations with DeepIMC:</p>
+<p><code><a href="../reference/calibrate_curve.html">calibrate_curve()</a></code> does all three steps. It has two
+switches:</p>
+<ul>
+<li>
+<code>split = TRUE</code> cuts the curve at the breakpoints;
+<code>split = FALSE</code> calibrates the whole curve as one window. You
+can also give the days yourself, for example
+<code>split = as.Date("2003-03-26")</code>.</li>
+<li>
+<code>smoothing = TRUE</code> uses the 7-day average (the average of
+each day and the 3 days on either side); <code>smoothing = FALSE</code>
+uses the counts as they are.</li>
+</ul>
+<p>Here are the four combinations, all with DeepIMC and the SEIR
+model:</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">y</span> <span class="op">&lt;-</span> <span class="va">sars_hongkong_2003</span><span class="op">$</span><span class="va">cases</span>; <span class="va">d</span> <span class="op">&lt;-</span> <span class="va">sars_hongkong_2003</span><span class="op">$</span><span class="va">date</span></span>
 <span><span class="va">fits</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
@@ -320,18 +348,20 @@ are the four combinations with DeepIMC:</p>
 <span><span class="co">#&gt;  part       from         to days cases  R0 R0_lower R0_upper Reff seconds</span></span>
 <span><span class="co">#&gt;     1 2003-02-15 2003-06-01  107  1470 2.6     2.45     2.73 2.59   0.077</span></span>
 <span><span class="co">#&gt; R0 = ptran x crate / recov; Reff = R0 x the share susceptible on the first day of the part.</span></span></code></pre></div>
-<p>Each part has its own R0 with a 95% range and its own effective
-reproduction number on its first day (<code>Reff</code>, R0 times the
-share still susceptible).</p>
+<p>With the split, each part has its own R0 (with its 95% range) and its
+own Reff on its first day. R0 is highest in the first part. In the last
+two parts Reff is below 1: each infectious person infected fewer than
+one other person, so the outbreak was shrinking. In one window there is
+just one R0 for the whole outbreak.</p>
 </div>
 <div class="section level2">
 <h2 id="recovering-the-curve">Recovering the curve<a class="anchor" aria-label="anchor" href="#recovering-the-curve"></a>
 </h2>
-<p><code><a href="../reference/recover_curve.html">recover_curve()</a></code> runs the agent-based model 500 times
-over each part, from the part’s estimated starting state with parameters
-drawn from its uncertainty. Its median and 95% band are the epidemic the
-estimates imply; if the calibration is good, they follow the observed
-counts.</p>
+<p>Do the estimates make sense? <code><a href="../reference/recover_curve.html">recover_curve()</a></code> checks
+this. It runs the model 500 times over each part, starting from the
+estimated state of the part and using its estimated parameters. The blue
+line is the middle run and the shaded area the 95% band. If the
+calibration is good, they follow the counts (dots):</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">runs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">fits</span>, <span class="va">recover_curve</span><span class="op">)</span></span>
 <span><span class="va">op</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span>mfrow <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">2</span><span class="op">)</span>, mar <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3</span>, <span class="fl">4</span>, <span class="fl">3</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
@@ -341,10 +371,18 @@ counts.</p>
 </div>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span><span class="va">op</span><span class="op">)</span></span></code></pre></div>
-<p>How close each version comes to the raw counts: the mean absolute
-error of the median, the share of days inside the 95% band, and the
-interval score (band width plus a penalty for each count outside it;
-lower is better):</p>
+<p>Three numbers say how close each version comes to the counts:</p>
+<ul>
+<li>
+<code>MAE</code>: the average distance between the middle run and
+the counts (smaller is better);</li>
+<li>
+<code>coverage</code>: the share of days whose count is inside the
+95% band (about 95% is good);</li>
+<li>
+<code>interval_score</code>: the width of the band plus a penalty
+for every count outside it (smaller is better).</li>
+</ul>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">score_run</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">r</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">r</span> <span class="op">&lt;-</span> <span class="va">r</span><span class="op">[</span><span class="va">r</span><span class="op">$</span><span class="va">what</span> <span class="op">==</span> <span class="st">"fit"</span>, <span class="op">]</span></span>
@@ -357,12 +395,13 @@ lower is better):</p>
 <span><span class="co">#&gt; split, raw            5.22    91.59          37.18</span></span>
 <span><span class="co">#&gt; one window, smoothed 70.77    46.73        1089.64</span></span>
 <span><span class="co">#&gt; one window, raw      70.82    46.73        1024.63</span></span></code></pre></div>
-<p>A single window with constant parameters must describe the rise and
-the fall of the outbreak with one R0; the split lets each part have its
-own.</p>
-<p><code>run_on = TRUE</code> also runs each part’s fit on over the next
-part, as if nothing had changed at the breakpoint;
-<code><a href="../articles/interventions.html">vignette("interventions")</a></code> builds on this.</p>
+<p>Splitting helps a lot here: one R0 cannot describe both the rise and
+the fall of the outbreak. Smoothing changes little for this curve,
+because SARS cases by date of onset have no weekly rhythm.</p>
+<p>With <code>run_on = TRUE</code>, each part’s fit also continues over
+the next part, as if nothing had changed at the breakpoint (pink). The
+gap between the pink band and the counts shows how much the change
+mattered. <code><a href="../articles/interventions.html">vignette("interventions")</a></code> builds on this.</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span>mar <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">7</span>, <span class="fl">4</span>, <span class="fl">3</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="fu"><a href="../reference/recover_curve.html">recover_curve</a></span><span class="op">(</span><span class="va">fits</span><span class="op">$</span><span class="va">`split, smoothed`</span>, run_on <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span>, interventions <span class="op">=</span> <span class="va">hk</span>,</span>
@@ -374,10 +413,11 @@ part, as if nothing had changed at the breakpoint;
 <div class="section level2">
 <h2 id="the-five-methods-on-the-same-curve">The five methods on the same curve<a class="anchor" aria-label="anchor" href="#the-five-methods-on-the-same-curve"></a>
 </h2>
-<p><code>method</code> chooses the calibration method of every part:
+<p><code>method</code> chooses the calibration method for every part:
 <code>"DeepIMC"</code>, <code>"ABC_SMC"</code>, <code>"ABC_MCMC"</code>,
 <code>"DE"</code> or <code>"NELDERMEAD"</code>. The standard methods
-take minutes per part instead of a fraction of a second.</p>
+take minutes per part (see <code>seconds</code>); DeepIMC a fraction of
+a second.</p>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">methods</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"DeepIMC"</span>, <span class="st">"ABC_SMC"</span>, <span class="st">"ABC_MCMC"</span>, <span class="st">"DE"</span>, <span class="st">"NELDERMEAD"</span><span class="op">)</span></span>
 <span><span class="va">by_method</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/setNames.html" class="external-link">setNames</a></span><span class="op">(</span><span class="va">methods</span>, <span class="va">methods</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">m</span><span class="op">)</span></span>
@@ -411,10 +451,11 @@ take minutes per part instead of a fraction of a second.</p>
 <span><span class="co">#&gt; 18 NELDERMEAD    2 2003-03-09 2003-03-25 3.02       NA       NA   1.000</span></span>
 <span><span class="co">#&gt; 19 NELDERMEAD    3 2003-03-26 2003-05-14 0.85       NA       NA   4.000</span></span>
 <span><span class="co">#&gt; 20 NELDERMEAD    4 2003-05-15 2003-06-01 3.98       NA       NA   0.940</span></span></code></pre></div>
-<p>In the parts where the curve falls (parts 3 and 4), R0 is poorly
-determined: a high R0 with many people already immune and a low R0 with
-few give the same fall. What shapes the curve is the effective
-reproduction number on the first day of each part:</p>
+<p>The methods give different values of R0, most of all in part 3, where
+the curve falls. That is expected. A falling curve can come from a high
+R0 when many people are already immune, or from a low R0 when few are:
+the counts look the same. What the counts do show is Reff, R0 times the
+share of people who can still be infected:</p>
 <div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">reff</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">sapply</a></span><span class="op">(</span><span class="va">by_method</span>, <span class="kw">function</span><span class="op">(</span><span class="va">f</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">f</span><span class="op">$</span><span class="va">parts</span><span class="op">$</span><span class="va">Reff</span>, <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/colnames.html" class="external-link">rownames</a></span><span class="op">(</span><span class="va">reff</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/paste.html" class="external-link">paste</a></span><span class="op">(</span><span class="st">"part"</span>, <span class="va">by_method</span><span class="op">[[</span><span class="fl">1</span><span class="op">]</span><span class="op">]</span><span class="op">$</span><span class="va">parts</span><span class="op">$</span><span class="va">part</span><span class="op">)</span></span>
@@ -427,8 +468,7 @@ reproduction number on the first day of each part:</p>
 <p>In part 3, R0 ranges from 0.85 to 3.65 across the methods, while Reff
 is 0.53 to 0.67 for all but ABC-MCMC, whose fits are the poorest on this
 curve (see the scores below).</p>
-<p>The epidemic each method’s fits imply, and how close it comes to the
-counts:</p>
+<p>The curve each method’s estimates give, and the three scores:</p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">runs_m</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">by_method</span>, <span class="va">recover_curve</span><span class="op">)</span></span>
 <span><span class="va">op</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span>mfrow <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3</span>, <span class="fl">2</span><span class="op">)</span>, mar <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3</span>, <span class="fl">4</span>, <span class="fl">3</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
@@ -449,9 +489,9 @@ counts:</p>
 <div class="section level2">
 <h2 id="seir-or-sir-utah-covid-19-hospital-admissions">SEIR or SIR: Utah COVID-19 hospital admissions<a class="anchor" aria-label="anchor" href="#seir-or-sir-utah-covid-19-hospital-admissions"></a>
 </h2>
-<p>The same curve can be calibrated with either model. The Utah COVID-19
-admissions of fall and winter 2020 (by day of admission, so no weekly
-cycle from reporting):</p>
+<p>You can calibrate the same curve with either model. Here: COVID-19
+hospital admissions in Utah in fall and winter 2020. They are counted by
+day of admission, so they have no weekly reporting rhythm.</p>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">u</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">covid_admissions_utah</span>, <span class="va">date</span> <span class="op">&gt;=</span> <span class="fu"><a href="https://rdrr.io/r/base/as.Date.html" class="external-link">as.Date</a></span><span class="op">(</span><span class="st">"2020-09-01"</span><span class="op">)</span> <span class="op">&amp;</span> <span class="va">date</span> <span class="op">&lt;=</span> <span class="fu"><a href="https://rdrr.io/r/base/as.Date.html" class="external-link">as.Date</a></span><span class="op">(</span><span class="st">"2021-02-28"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">fit_seir</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/calibrate_curve.html">calibrate_curve</a></span><span class="op">(</span><span class="va">u</span><span class="op">$</span><span class="va">admissions</span>, <span class="va">u</span><span class="op">$</span><span class="va">date</span>, model <span class="op">=</span> <span class="st">"SEIR"</span>, known <span class="op">=</span> <span class="fu"><a href="../reference/known_values.html">known_values</a></span><span class="op">(</span><span class="st">"COVID-19"</span>, <span class="st">"SEIR"</span><span class="op">)</span><span class="op">)</span></span>
@@ -488,15 +528,21 @@ gives different values of R0 later on.</p>
 <div class="section level2">
 <h2 id="smoothing-options">Smoothing options<a class="anchor" aria-label="anchor" href="#smoothing-options"></a>
 </h2>
-<p><code><a href="../reference/smooth_cases.html">smooth_cases()</a></code> is the smoother behind
-<code><a href="../reference/calibrate_curve.html">calibrate_curve()</a></code>. Besides the 7-day moving average
-(<code>"ma7"</code>) and the raw counts (<code>"none"</code>), it offers
-a Gaussian kernel with a bandwidth given as a fraction of the series
-(<code>0.2</code>), chosen by leave-one-out cross-validation of the
-counts (<code>"cv"</code>), or chosen by calibrating DeepIMC on held-out
-days (<code>"calibration"</code>: the counts are smoothed from every
-other day only, calibrated and run, and scored against the days left
-out; it takes about two minutes per part).</p>
+<p><code><a href="../reference/smooth_cases.html">smooth_cases()</a></code> does the smoothing inside
+<code><a href="../reference/calibrate_curve.html">calibrate_curve()</a></code>, and you can use it on its own. The 7-day
+average is the usual choice. The other options use a weighted average
+over nearby days (a Gaussian <em>kernel</em>), where you choose how wide
+it is:</p>
+<ul>
+<li>
+<code>0.2</code>: 20% of the length of the curve;</li>
+<li>
+<code>"cv"</code>: the width that best predicts each day from the
+other days;</li>
+<li>
+<code>"calibration"</code>: the width that gives DeepIMC the best
+fit on days it did not see (slower: about two minutes per part).</li>
+</ul>
 <div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">yb</span> <span class="op">&lt;-</span> <span class="va">flu_baltimore_1918</span><span class="op">$</span><span class="va">cases</span></span>
 <span><span class="va">sm</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>`7-day average` <span class="op">=</span> <span class="fu"><a href="../reference/smooth_cases.html">smooth_cases</a></span><span class="op">(</span><span class="va">yb</span>, <span class="st">"ma7"</span><span class="op">)</span>, `kernel, 20%` <span class="op">=</span> <span class="fu"><a href="../reference/smooth_cases.html">smooth_cases</a></span><span class="op">(</span><span class="va">yb</span>, <span class="fl">0.2</span><span class="op">)</span>,</span>
@@ -515,10 +561,8 @@ out; it takes about two minutes per part).</p>
 <div class="figure">
 <p><img src="figures/curves-smoothers-1.png" alt="plot of chunk smoothers" width="100%"></p>
 </div>
-<p>The same options go to <code>calibrate_curve(smoothing = )</code>,
-for example <code>smoothing = "calibration"</code> (with
-<code>cores</code> for the model runs) or
-<code>smoothing = 0.2</code>.</p>
+<p>The same options work in <code><a href="../reference/calibrate_curve.html">calibrate_curve()</a></code>, for example
+<code>smoothing = "cv"</code> or <code>smoothing = 0.2</code>.</p>
 </div>
 <div class="section level2">
 <h2 id="summary-of-the-options">Summary of the options<a class="anchor" aria-label="anchor" href="#summary-of-the-options"></a>
@@ -531,7 +575,7 @@ for example <code>smoothing = "calibration"</code> (with
 <thead><tr class="header">
 <th>Argument of <code><a href="../reference/calibrate_curve.html">calibrate_curve()</a></code>
 </th>
-<th>Values</th>
+<th>What to give</th>
 </tr></thead>
 <tbody>
 <tr class="odd">

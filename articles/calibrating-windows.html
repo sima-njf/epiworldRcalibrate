@@ -63,9 +63,15 @@
 
     
     
-<p>This vignette shows how to calibrate a <em>window</em> of daily
-counts, a run of days from any part of an epidemic, with the five
-methods of the package:</p>
+<p><strong>Calibrating</strong> a model means finding the values of its
+parameters that make the model’s epidemic look like the observed one.
+This vignette shows how to do it for a <strong>window</strong>: the
+daily counts of some days in a row, from any part of an epidemic. It
+uses an epidemic we simulate ourselves, so we know the right answer and
+can see how close each method gets.</p>
+<p>The package has five calibration methods. All of them work with the
+SEIR and the SIR model of <code>epiworldR</code>, and all are called
+with one function, <code><a href="../reference/calibrate_window.html">calibrate_window()</a></code>:</p>
 <table class="table">
 <colgroup>
 <col width="25%">
@@ -75,88 +81,131 @@ methods of the package:</p>
 </colgroup>
 <thead><tr class="header">
 <th>Method</th>
-<th><code>method =</code></th>
-<th>What it does</th>
-<th>Time per window</th>
+<th>Write</th>
+<th>How it works</th>
+<th>Time for one window</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
 <td>DeepIMC</td>
 <td><code>"DeepIMC"</code></td>
-<td>a trained bidirectional LSTM reads the window once</td>
-<td>under a second</td>
+<td>a neural network, trained in advance, reads the counts once</td>
+<td>less than a second</td>
 </tr>
 <tr class="even">
 <td>ABC-SMC</td>
 <td><code>"ABC_SMC"</code></td>
-<td>approximate Bayesian computation, sequential Monte Carlo</td>
+<td>runs the model many times and keeps the runs that look like the
+data</td>
 <td>minutes</td>
 </tr>
 <tr class="odd">
 <td>ABC-MCMC</td>
 <td><code>"ABC_MCMC"</code></td>
-<td>approximate Bayesian computation, Markov chain Monte Carlo</td>
+<td>the same idea, one step at a time</td>
 <td>minutes</td>
 </tr>
 <tr class="even">
 <td>Differential evolution</td>
 <td><code>"DE"</code></td>
-<td>global optimizer (<code>DEoptim</code>) of the squared error</td>
+<td>searches for the parameters whose run is closest to the data</td>
 <td>minutes</td>
 </tr>
 <tr class="odd">
 <td>Nelder-Mead</td>
 <td><code>"NELDERMEAD"</code></td>
-<td>local optimizer (<code>optim</code>) of the squared error</td>
+<td>a faster, local version of the same search</td>
 <td>seconds</td>
 </tr>
 </tbody>
 </table>
-<p>All five work for the SEIR and the SIR model of
-<code>epiworldR</code> (<code>ModelSEIRCONN</code> and
-<code>ModelSIRCONN</code>). We simulate epidemics whose parameters we
-know, so that we can see how close each method comes. The vignettes
-<code><a href="../articles/real-curves.html">vignette("real-curves")</a></code> and
+<div class="section level3">
+<h3 id="words-used-in-this-vignette">Words used in this vignette<a class="anchor" aria-label="anchor" href="#words-used-in-this-vignette"></a>
+</h3>
+<ul>
+<li>
+<strong>Window</strong>: the counts of 15 to 365 days in a row.</li>
+<li>
+<strong>R0</strong> (basic reproduction number): how many people one
+infectious person infects on average, when everyone can still be
+infected.</li>
+<li>
+<strong>Reff</strong> (effective reproduction number): the same, on
+a given day, when some people are already immune. Reff = R0 x the share
+of people who can still be infected.</li>
+<li>
+<strong>State on the first day</strong>: the shares of the
+population that are exposed (SEIR only), infectious and recovered on the
+first day of the window. The window does not start at the beginning of
+the epidemic, so the methods estimate this too.</li>
+<li>
+<strong>95% range</strong> (of R0) and <strong>95% band</strong> (of
+the curve): where the true value or the counts should fall 95 times out
+of 100.</li>
+</ul>
+<p><code><a href="../articles/real-curves.html">vignette("real-curves")</a></code> and
 <code><a href="../articles/interventions.html">vignette("interventions")</a></code> use real data.</p>
+</div>
 <div class="section level2">
 <h2 id="setup">Setup<a class="anchor" aria-label="anchor" href="#setup"></a>
 </h2>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://sima-njf.github.io/epiworldRcalibrate/">epiworldRcalibrate</a></span><span class="op">)</span></span>
 <span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://github.com/UofUEpiBio/epiworldR" class="external-link">epiworldR</a></span><span class="op">)</span></span></code></pre></div>
-<p>DeepIMC runs its networks in Python (through
-<code>reticulate</code>). The package declares the Python packages it
-needs (torch, numpy, pandas, scikit-learn, joblib), and
-<code>reticulate</code> sets them up the first time DeepIMC is used. To
-use a Python you already have, set <code>RETICULATE_PYTHON</code> before
-loading the package:</p>
+<p>DeepIMC runs its neural networks in Python. You do not need to set up
+Python yourself: the first time you use DeepIMC, the package installs
+what it needs (through <code>reticulate</code>). If you already have a
+Python with torch and want to use it, tell R where it is before loading
+the package:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Sys.setenv.html" class="external-link">Sys.setenv</a></span><span class="op">(</span>RETICULATE_PYTHON <span class="op">=</span> <span class="st">"/path/to/python"</span><span class="op">)</span>   <span class="co"># optional</span></span></code></pre></div>
-<p>The four standard methods need no Python; differential evolution
-needs the package <code>DEoptim</code>.</p>
+<p>The other four methods do not use Python. Differential evolution
+needs the R package <code>DEoptim</code>.</p>
 </div>
 <div class="section level2">
-<h2 id="what-a-method-needs-the-counts-and-the-known-values">What a method needs: the counts and the known values<a class="anchor" aria-label="anchor" href="#what-a-method-needs-the-counts-and-the-known-values"></a>
+<h2 id="what-you-give-a-method-the-counts-and-the-known-values">What you give a method: the counts and the known values<a class="anchor" aria-label="anchor" href="#what-you-give-a-method-the-counts-and-the-known-values"></a>
 </h2>
-<p>A window is the daily number of new infectious people (new cases, or
-new hospital admissions) over 15 to 365 days. Besides the counts, every
-method is given the values that are known about the disease and the
-population:</p>
-<ul>
+<p>A method needs two things:</p>
+<ol style="list-style-type: decimal">
 <li>
-<code>n</code>: the population (or the <em>effective</em> population
-the counts come from);</li>
+<strong>The counts</strong>: the number of new cases (or new
+hospital admissions) on each day of the window.</li>
 <li>
-<code>recov</code>: the recovery rate, 1 / the infectious period in
-days;</li>
-<li>
-<code>incub</code>: the latent (incubation) period in days, SEIR
-only.</li>
-</ul>
-<p>The methods then estimate the basic reproduction number R0 and the
-state of the epidemic on the first day of the window: the shares of the
-population exposed (SEIR), infectious and recovered. For a real disease,
-<code><a href="../reference/known_values.html">known_values()</a></code> gives the values used in the paper:</p>
+<strong>The known values</strong>: three numbers about the disease
+and the population that the method does not estimate:</li>
+</ol>
+<table class="table">
+<colgroup>
+<col width="33%">
+<col width="33%">
+<col width="33%">
+</colgroup>
+<thead><tr class="header">
+<th>Known value</th>
+<th>Meaning</th>
+<th>Example</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><code>n</code></td>
+<td>the number of people the epidemic can reach</td>
+<td>10,000</td>
+</tr>
+<tr class="even">
+<td><code>recov</code></td>
+<td>1 / the number of days a person stays infectious</td>
+<td>1/7 = 0.14 for 7 days</td>
+</tr>
+<tr class="odd">
+<td><code>incub</code></td>
+<td>the number of days from infection to becoming infectious (SEIR
+only)</td>
+<td>5</td>
+</tr>
+</tbody>
+</table>
+<p>For the diseases of the paper, <code><a href="../reference/known_values.html">known_values()</a></code> gives
+these numbers, so you do not have to look them up. For COVID-19:</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/known_values.html">known_values</a></span><span class="op">(</span><span class="st">"COVID-19"</span>, <span class="st">"SEIR"</span><span class="op">)</span></span>
 <span><span class="co">#&gt; $n</span></span>
@@ -173,14 +222,22 @@ population exposed (SEIR), infectious and recovered. For a real disease,
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; $recov</span></span>
 <span><span class="co">#&gt; [1] 0.1333333</span></span></code></pre></div>
+<p>They come from the incubation period (5.2 days) and the serial
+interval (7.5 days) of COVID-19 in the dataset
+<code>disease_parameters</code>. The infectious period is the serial
+interval minus the incubation period, kept between 4 and 14 days (the
+range the networks were trained on): here 4 days, so <code>recov</code>
+= 1/4. The SIR model has no incubation period, so its infectious period
+is the whole serial interval (7.5 days). You can always give your own
+values instead, for example
+<code>n = 10000, recov = 1/7, incub = 5</code>.</p>
 </div>
 <div class="section level2">
 <h2 id="a-simulated-seir-epidemic">A simulated SEIR epidemic<a class="anchor" aria-label="anchor" href="#a-simulated-seir-epidemic"></a>
 </h2>
-<p>We run the agent-based model once with known parameters: 10,000
-people, R0 = 2.5, an infectious period of 7 days and a latent period of
-5 days, and 8 contacts per day (so the transmission probability is 2.5 /
-7 / 8).</p>
+<p>We run the model once with values we choose: 10,000 people, R0 = 2.5,
+7 days infectious, 5 days from infection to being infectious, and 8
+contacts per day.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">simulate_seir</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">n</span>, <span class="va">R0</span>, <span class="va">recov</span>, <span class="va">incub</span>, <span class="va">crate</span>, <span class="va">prevalence</span> <span class="op">=</span> <span class="fl">0.002</span>, <span class="va">days</span> <span class="op">=</span> <span class="fl">150</span>, <span class="va">seed</span> <span class="op">=</span> <span class="fl">1</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://uofuepibio.github.io/epiworldR/reference/ModelSEIRCONN.html" class="external-link">ModelSEIRCONN</a></span><span class="op">(</span><span class="st">"simulated"</span>, n <span class="op">=</span> <span class="va">n</span>, prevalence <span class="op">=</span> <span class="va">prevalence</span>, contact_rate <span class="op">=</span> <span class="va">crate</span>,</span>
@@ -195,9 +252,10 @@ people, R0 = 2.5, an infectious period of 7 days and a latent period of
 <span><span class="op">}</span></span>
 <span><span class="va">truth</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>n <span class="op">=</span> <span class="fl">10000</span>, R0 <span class="op">=</span> <span class="fl">2.5</span>, recov <span class="op">=</span> <span class="fl">1</span> <span class="op">/</span> <span class="fl">7</span>, incub <span class="op">=</span> <span class="fl">5</span>, crate <span class="op">=</span> <span class="fl">8</span><span class="op">)</span></span>
 <span><span class="va">sim</span> <span class="op">&lt;-</span> <span class="fu">simulate_seir</span><span class="op">(</span><span class="va">truth</span><span class="op">$</span><span class="va">n</span>, <span class="va">truth</span><span class="op">$</span><span class="va">R0</span>, <span class="va">truth</span><span class="op">$</span><span class="va">recov</span>, <span class="va">truth</span><span class="op">$</span><span class="va">incub</span>, <span class="va">truth</span><span class="op">$</span><span class="va">crate</span><span class="op">)</span></span></code></pre></div>
-<p>We calibrate the 60 days from day 31 to day 90, and keep the next 14
-days to see whether the fits carry on correctly. The true state on the
-first day of the window is the state at the end of day 30.</p>
+<p>Our window is days 31 to 90 (blue in the plot). We keep the next 14
+days aside to check later whether the fits continue correctly after the
+window. We also keep the true state on the first day of the window, to
+compare with the estimates.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">days</span> <span class="op">&lt;-</span> <span class="fl">31</span><span class="op">:</span><span class="fl">90</span></span>
 <span><span class="va">y</span> <span class="op">&lt;-</span> <span class="va">sim</span><span class="op">$</span><span class="va">new</span><span class="op">[</span><span class="va">days</span><span class="op">]</span></span>
@@ -216,11 +274,13 @@ first day of the window is the state at the end of day 30.</p>
 <div class="figure">
 <p><img src="figures/windows-window-seir-1.png" alt="plot of chunk window-seir" width="100%"></p>
 </div>
+<p>On the first day of the window, 0.9% of the people were exposed, 0.7%
+infectious and 1% recovered.</p>
 </div>
 <div class="section level2">
-<h2 id="deepimc">DeepIMC<a class="anchor" aria-label="anchor" href="#deepimc"></a>
+<h2 id="calibrating-with-deepimc">Calibrating with DeepIMC<a class="anchor" aria-label="anchor" href="#calibrating-with-deepimc"></a>
 </h2>
-<p><code><a href="../reference/calibrate_window.html">calibrate_window()</a></code> takes the counts, the model, the
+<p>Give <code><a href="../reference/calibrate_window.html">calibrate_window()</a></code> the counts, the model, the
 method and the known values:</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">known</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>n <span class="op">=</span> <span class="fl">10000</span>, recov <span class="op">=</span> <span class="fl">1</span> <span class="op">/</span> <span class="fl">7</span>, incub <span class="op">=</span> <span class="fl">5</span><span class="op">)</span></span>
@@ -235,18 +295,30 @@ method and the known values:</p>
 <span><span class="co">#&gt;   exposed_share  infected_share recovered_share </span></span>
 <span><span class="co">#&gt;        0.009981        0.007499        0.005984 </span></span>
 <span><span class="co">#&gt; Reff on the first day of the window: 2.44 (R0 x the share susceptible)</span></span></code></pre></div>
-<p>The estimate of R0 comes with a 95% range, from the errors DeepIMC
-made on the 500 most similar of 100,000 simulated calibration windows.
-The window alone does not tell how R0 splits into the transmission
-probability <code>ptran</code> and the contact rate <code>crate</code>
-(only their product, R0 = ptran x crate / recov, shapes the curve), so
-those two are reported but not reliable on their own. The last line is
-the <em>effective</em> reproduction number on the first day of the
-window: R0 times the share of the population still susceptible.</p>
-<p><code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> runs the agent-based model 200 times from the
-estimated state, with parameters drawn from the fit’s uncertainty, and
-shows the median and 95% band against the counts; with
-<code>ahead</code> it carries on after the window:</p>
+<p>How to read this:</p>
+<ul>
+<li>
+<strong>R0</strong> is 2.5 (the true value is 2.5), with a 95% range
+from 2.38 to 2.64. The range comes from how wrong DeepIMC was on the 500
+most similar of 100,000 test windows.</li>
+<li>
+<strong>ptran and crate</strong> (the chance of infection per
+contact, and the contacts per day) are printed, but do not trust them on
+their own. A curve shows only their combination, R0 = ptran x crate /
+recov: many contacts with a small chance of infection give the same
+curve as few contacts with a large chance.</li>
+<li>
+<strong>The state on the first day</strong> is close to the true one
+above.</li>
+<li>
+<strong>Reff</strong> on the first day is a little below R0, because
+a few people were already infected.</li>
+</ul>
+<p><code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> checks the fit by running the model 200 times
+from the estimated state and parameters. The line is the middle run and
+the shaded area the 95% band; the dots are the counts. With
+<code>ahead = 14</code> the runs continue for 14 days after the window,
+and the open dots are the 14 days we kept aside:</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">fit</span>, ahead <span class="op">=</span> <span class="fl">14</span>, future <span class="op">=</span> <span class="va">future</span><span class="op">)</span></span></code></pre></div>
 <div class="figure">
@@ -254,12 +326,11 @@ shows the median and 95% band against the counts; with
 </div>
 </div>
 <div class="section level2">
-<h2 id="the-five-methods-on-the-same-window">The five methods on the same window<a class="anchor" aria-label="anchor" href="#the-five-methods-on-the-same-window"></a>
+<h2 id="all-five-methods-on-the-same-window">All five methods on the same window<a class="anchor" aria-label="anchor" href="#all-five-methods-on-the-same-window"></a>
 </h2>
-<p>Give several methods to get all the fits at once. The standard
-methods run the agent-based model thousands of times each, so this takes
-about half an hour on one core (DeepIMC takes a fraction of a
-second).</p>
+<p>Give several methods at once to compare them. The standard methods
+run the model thousands of times, so this takes about half an hour on
+one computer core. DeepIMC takes a fraction of a second.</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">methods</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"DeepIMC"</span>, <span class="st">"ABC_SMC"</span>, <span class="st">"ABC_MCMC"</span>, <span class="st">"DE"</span>, <span class="st">"NELDERMEAD"</span><span class="op">)</span></span>
 <span><span class="va">fits</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/calibrate_window.html">calibrate_window</a></span><span class="op">(</span><span class="va">y</span>, model <span class="op">=</span> <span class="st">"SEIR"</span>, method <span class="op">=</span> <span class="va">methods</span>, known <span class="op">=</span> <span class="va">known</span><span class="op">)</span></span>
@@ -272,8 +343,10 @@ second).</p>
 <span><span class="co">#&gt;          DE 2.59       NA       NA 2.53  560.00       8040</span></span>
 <span><span class="co">#&gt;  NelderMead 2.61       NA       NA 2.53    6.63         93</span></span>
 <span><span class="co">#&gt; R0 with its 95% range; Reff = R0 x the share susceptible on the first day of the window.</span></span></code></pre></div>
-<p><code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> returns the same table as a data frame. Here
-we add the error of each method’s R0 and of its starting state:</p>
+<p><code><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary()</a></code> gives this table as a data frame. We add two
+errors: how far each R0 is from the true 2.5 (<code>R0_error</code>),
+and how far the estimated state on the first day is from the true one
+(<code>state_error</code>, in percentage points):</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tab</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">fits</span><span class="op">)</span></span>
 <span><span class="va">tab</span><span class="op">$</span><span class="va">R0_error</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">tab</span><span class="op">$</span><span class="va">R0</span> <span class="op">-</span> <span class="va">truth</span><span class="op">$</span><span class="va">R0</span><span class="op">)</span></span>
@@ -286,27 +359,32 @@ we add the error of each method’s R0 and of its starting state:</p>
 <span><span class="co">#&gt; 3   ABC-MCMC 2.879915 1.309301 4.714566 0.379915454   0.1682088 178.401       2886</span></span>
 <span><span class="co">#&gt; 4         DE 2.587568       NA       NA 0.087567889   0.3760924 560.059       8040</span></span>
 <span><span class="co">#&gt; 5 NelderMead 2.609587       NA       NA 0.109586756   0.1763026   6.627         93</span></span></code></pre></div>
-<p><code>R0_error</code> is the absolute error of R0 (the truth is 2.5)
-and <code>state_error</code> the mean absolute error of the three
-starting shares, in percentage points. Nelder-Mead and differential
-evolution give a single best fit, without a range for R0.</p>
-<p>The bands of all methods, with the 14 days after the window as open
-points:</p>
+<p>What this shows:</p>
+<ul>
+<li>All five methods find an R0 between 2.5 and 2.9 (the truth is 2.5).
+DeepIMC is closest here, and it needs no model runs.</li>
+<li>Differential evolution and Nelder-Mead give one best answer, so they
+have no 95% range (<code>NA</code>).</li>
+<li>The ABC methods give wide ranges: many values of R0 fit the window
+about equally well for them.</li>
+</ul>
+<p>The fits of all methods, each with 14 days after the window:</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">fits</span>, ahead <span class="op">=</span> <span class="fl">14</span>, future <span class="op">=</span> <span class="va">future</span>, ncol <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
 <div class="figure">
 <p><img src="figures/windows-five-seir-plot-1.png" alt="plot of chunk five-seir-plot" width="100%"></p>
 </div>
-<p>Each panel gives the coverage of the window (the share of days inside
-the 95% band) and its interval score (band width plus a penalty for each
-count outside it; lower is better).</p>
+<p>Above each panel: <strong>coverage</strong> is the share of days
+whose count is inside the 95% band (95% or more is good), and
+<strong>IS</strong> (interval score) is the width of the band plus a
+penalty for every count outside it (smaller is better).</p>
 </div>
 <div class="section level2">
 <h2 id="the-sir-model">The SIR model<a class="anchor" aria-label="anchor" href="#the-sir-model"></a>
 </h2>
-<p>The same works for the SIR model, which needs only <code>n</code> and
-<code>recov</code>. This time the window is the first 45 days of a
-smaller epidemic of 5,000 people with R0 = 1.8.</p>
+<p>The SIR model has no incubation period, so it needs only
+<code>n</code> and <code>recov</code>. Here the window is the first 45
+days of a smaller epidemic: 5,000 people, R0 = 1.8.</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">simulate_sir</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">n</span>, <span class="va">R0</span>, <span class="va">recov</span>, <span class="va">crate</span>, <span class="va">prevalence</span> <span class="op">=</span> <span class="fl">0.002</span>, <span class="va">days</span> <span class="op">=</span> <span class="fl">150</span>, <span class="va">seed</span> <span class="op">=</span> <span class="fl">2</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://uofuepibio.github.io/epiworldR/reference/ModelSIRCONN.html" class="external-link">ModelSIRCONN</a></span><span class="op">(</span><span class="st">"simulated"</span>, n <span class="op">=</span> <span class="va">n</span>, prevalence <span class="op">=</span> <span class="va">prevalence</span>, contact_rate <span class="op">=</span> <span class="va">crate</span>,</span>
@@ -331,6 +409,7 @@ smaller epidemic of 5,000 people with R0 = 1.8.</p>
 <span><span class="co">#&gt;          DE 1.85       NA       NA 1.85  82.500       6030</span></span>
 <span><span class="co">#&gt;  NelderMead 1.90       NA       NA 1.67   1.370         94</span></span>
 <span><span class="co">#&gt; R0 with its 95% range; Reff = R0 x the share susceptible on the first day of the window.</span></span></code></pre></div>
+<p>The 21 days after the window are the open dots:</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">fits_sir</span>, ahead <span class="op">=</span> <span class="fl">21</span>, future <span class="op">=</span> <span class="va">sir</span><span class="op">$</span><span class="va">new</span><span class="op">[</span><span class="fl">46</span><span class="op">:</span><span class="fl">66</span><span class="op">]</span>, ncol <span class="op">=</span> <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
 <div class="figure">
@@ -338,14 +417,13 @@ smaller epidemic of 5,000 people with R0 = 1.8.</p>
 </div>
 </div>
 <div class="section level2">
-<h2 id="bands-and-scores">Bands and scores<a class="anchor" aria-label="anchor" href="#bands-and-scores"></a>
+<h2 id="the-bands-behind-the-plots">The bands behind the plots<a class="anchor" aria-label="anchor" href="#the-bands-behind-the-plots"></a>
 </h2>
-<p><code><a href="../reference/predict_cases.html">predict_cases()</a></code> gives the bands behind these plots: for
-each day, the median and 95% limits of the daily new infectious
-(<code>new_*</code>) and of the number currently infectious
-(<code>infected_*</code>). By default it runs the agent-based model
-(<code>method = "simulation"</code>); <code>method = "renewal"</code>
-uses the renewal equation, about 200 times faster.</p>
+<p><code><a href="../reference/predict_cases.html">predict_cases()</a></code> gives the numbers behind these plots,
+day by day: the middle run and the 95% band of the new infectious people
+(<code>new_*</code>) and of the people infectious on that day
+(<code>infected_*</code>). <code><a href="../reference/score_band.html">score_band()</a></code> then scores a band
+against counts:</p>
 <div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">band</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/predict_cases.html">predict_cases</a></span><span class="op">(</span><span class="va">fits</span><span class="op">$</span><span class="va">DeepIMC</span>, ahead <span class="op">=</span> <span class="fl">14</span>, n <span class="op">=</span> <span class="fl">500</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">band</span>, <span class="fl">3</span><span class="op">)</span></span>
@@ -359,19 +437,23 @@ uses the renewal equation, about 200 times faster.</p>
 <span><span class="fu"><a href="../reference/score_band.html">score_band</a></span><span class="op">(</span><span class="va">band</span>, <span class="va">future</span>, days <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">y</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_along</a></span><span class="op">(</span><span class="va">future</span><span class="op">)</span><span class="op">)</span>   <span class="co"># the 14 days after it</span></span>
 <span><span class="co">#&gt;       coverage          width            MAE interval_score </span></span>
 <span><span class="co">#&gt;     100.000000      48.919643       5.142857      48.919643</span></span></code></pre></div>
-<p><code><a href="../reference/interval_score.html">coverage()</a></code> and <code><a href="../reference/interval_score.html">interval_score()</a></code> score any
-band.</p>
+<p><code>coverage</code> and <code>interval_score</code> are as in the
+plots; <code>MAE</code> is the average distance between the middle run
+and the counts, and <code>width</code> the average width of the band. By
+default <code><a href="../reference/predict_cases.html">predict_cases()</a></code> runs the model
+(<code>method = "simulation"</code>); <code>method = "renewal"</code>
+uses a simpler formula and is about 200 times faster.</p>
 </div>
 <div class="section level2">
-<h2 id="the-contact-rate">The contact rate<a class="anchor" aria-label="anchor" href="#the-contact-rate"></a>
+<h2 id="if-you-know-the-contact-rate">If you know the contact rate<a class="anchor" aria-label="anchor" href="#if-you-know-the-contact-rate"></a>
 </h2>
-<p>A curve alone shows R0 but not how it splits into <code>ptran</code>
-and <code>crate</code>. The standard methods therefore fix the contact
-rate at the middle of the range the networks were trained on (10
-contacts a day for SEIR, 3 for SIR) and report
-<code>ptran = R0 x recov / crate</code>. If the contact rate is known
-from other data, for example a contact survey, give it as a known value;
-every method then reports the transmission probability that goes with
+<p>As said above, a curve does not separate the contacts per day
+(<code>crate</code>) from the chance of infection per contact
+(<code>ptran</code>). The standard methods therefore fix
+<code>crate</code> at the middle of the range the networks were trained
+on (10 contacts per day for SEIR, 3 for SIR). If you know the contact
+rate from other data, for example a contact survey, give it as a known
+value. Every method then reports the <code>ptran</code> that goes with
 it:</p>
 <div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/calibrate_window.html">calibrate_window</a></span><span class="op">(</span><span class="va">y</span>, model <span class="op">=</span> <span class="st">"SEIR"</span>, method <span class="op">=</span> <span class="st">"DeepIMC"</span>, known <span class="op">=</span> <span class="va">known</span>, crate <span class="op">=</span> <span class="fl">8</span><span class="op">)</span></span>
@@ -386,32 +468,34 @@ it:</p>
 <span><span class="co">#&gt; Reff on the first day of the window: 2.44 (R0 x the share susceptible)</span></span></code></pre></div>
 </div>
 <div class="section level2">
-<h2 id="changing-the-settings">Changing the settings<a class="anchor" aria-label="anchor" href="#changing-the-settings"></a>
+<h2 id="changing-the-settings-of-a-method">Changing the settings of a method<a class="anchor" aria-label="anchor" href="#changing-the-settings-of-a-method"></a>
 </h2>
 <p>The standard methods use the settings of the paper (see
-<code><a href="../reference/calibrate_window.html">?calibrate_window</a></code>). <code>settings</code> changes them, one
-list per method; for example more particles for ABC-SMC and fewer
-generations for differential evolution:</p>
+<code><a href="../reference/calibrate_window.html">?calibrate_window</a></code>). To change them, give
+<code>settings</code>, one list per method. For example, more particles
+for ABC-SMC and fewer generations for differential evolution:</p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/calibrate_window.html">calibrate_window</a></span><span class="op">(</span><span class="va">y</span>, model <span class="op">=</span> <span class="st">"SEIR"</span>, method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"ABC_SMC"</span>, <span class="st">"DE"</span><span class="op">)</span>, known <span class="op">=</span> <span class="va">known</span>,</span>
 <span>                 settings <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>ABC_SMC <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>n_particles <span class="op">=</span> <span class="fl">500</span><span class="op">)</span>, DE <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>itermax <span class="op">=</span> <span class="fl">50</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p>By default the ABC methods compare eleven summary statistics of the
-observed and simulated curves (<code><a href="../reference/epidemic_summary.html">epidemic_summary()</a></code>), each
-scaled by its spread over simulations from the prior;
-<code>abc_distance = "curve"</code> compares the whole curves
+<p>The ABC methods compare the data with a model run through eleven
+numbers that describe a curve (its mean, peak, growth at the start and
+the end, and so on; see <code><a href="../reference/epidemic_summary.html">epidemic_summary()</a></code>). With
+<code>abc_distance = "curve"</code> they compare the whole curves
 instead.</p>
 </div>
 <div class="section level2">
-<h2 id="under-the-hood">Under the hood<a class="anchor" aria-label="anchor" href="#under-the-hood"></a>
+<h2 id="for-advanced-users">For advanced users<a class="anchor" aria-label="anchor" href="#for-advanced-users"></a>
 </h2>
-<p><code><a href="../reference/calibrate_window.html">calibrate_window()</a></code> builds a <em>calibrator</em> and
-calls <code><a href="../reference/calibrate.html">calibrate()</a></code>. The same calibrators are available
-directly: <code><a href="../reference/window_calibrator.html">window_calibrator()</a></code> for DeepIMC (also for
-networks you train yourself with <code><a href="../reference/simulate_window_data.html">simulate_window_data()</a></code> and
+<p><code><a href="../reference/calibrate_window.html">calibrate_window()</a></code> is a shortcut. It builds a
+<strong>calibrator</strong> (an object that holds a method and its
+settings) and passes it to <code><a href="../reference/calibrate.html">calibrate()</a></code>. You can make
+calibrators yourself: <code><a href="../reference/window_calibrator.html">window_calibrator()</a></code> for DeepIMC (also
+with networks you train yourself with
+<code><a href="../reference/simulate_window_data.html">simulate_window_data()</a></code> and
 <code><a href="../reference/train_window_calibrator.html">train_window_calibrator()</a></code>) and
 <code><a href="../reference/window_baselines.html">window_baselines()</a></code> for the standard methods.
-<code><a href="../reference/compare_methods.html">compare_methods()</a></code> runs several calibrators on a list of
-windows and scores them, and <code><a href="../reference/plot_comparison.html">plot_comparison()</a></code> and
+<code><a href="../reference/compare_methods.html">compare_methods()</a></code> runs several calibrators on many windows
+and scores them; <code><a href="../reference/plot_comparison.html">plot_comparison()</a></code> and
 <code><a href="../reference/plot_estimates.html">plot_estimates()</a></code> show the results.</p>
 <div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">deep</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/window_calibrator.html">window_calibrator</a></span><span class="op">(</span><span class="st">"SEIR"</span><span class="op">)</span></span>

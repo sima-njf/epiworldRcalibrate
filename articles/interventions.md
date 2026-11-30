@@ -1,31 +1,34 @@
 # Interventions: where the curve changed, and the epidemic without the measure
 
-When a restriction is introduced (schools closed, gatherings banned, a
-stay-at-home order), the growth of an epidemic curve often changes some
-days later. This vignette shows the three steps the package offers to
-study such a change, as in the paper:
+When a government closes schools, bans gatherings or asks people to stay
+home, the number of new cases often starts to fall some days later. This
+vignette shows how to study such a change in three steps, as in the
+paper:
 
 1.  **Where did the curve change?**
     [`split_curve()`](https://sima-njf.github.io/epiworldRcalibrate/reference/split_curve.md)
-    finds the breakpoints of the growth rate from the counts alone;
+    finds the days on which the growth of the curve changed (the
+    *breakpoints*), from the counts alone.
     [`find_intervention()`](https://sima-njf.github.io/epiworldRcalibrate/reference/find_intervention.md)
-    then checks whether one of them follows a known restriction within
-    the incubation period and the growth falls there (the *intervention
-    cut*).
+    then looks for a breakpoint that comes 0 to 14 days after a known
+    measure and where the growth fell. That breakpoint is the
+    **intervention cut**.
 2.  **How did transmission change?**
     [`calibrate_curve()`](https://sima-njf.github.io/epiworldRcalibrate/reference/calibrate_curve.md)
-    calibrates the parts before and after the cut, each with its own R0
-    and effective reproduction number.
-3.  **What if the measure had not been taken?**
+    calibrates the part before the cut and the part after it, each with
+    its own R0 and Reff.
+3.  **What would have happened without the measure?**
     [`intervention_effect()`](https://sima-njf.github.io/epiworldRcalibrate/reference/intervention_effect.md)
-    runs the fit to the part before the cut on over the part after it,
-    as if transmission had not changed, and compares the cases it
-    expects with the cases observed: the cases averted.
+    takes the model calibrated on the part *before* the cut and lets it
+    run on over the part *after* the cut, as if nothing had changed. The
+    difference between the cases this run expects and the cases that
+    were observed is the number of **cases averted**.
 
-[`vignette("real-curves")`](https://sima-njf.github.io/epiworldRcalibrate/articles/real-curves.md)
-explains splitting, smoothing and recovering a curve;
 [`vignette("calibrating-windows")`](https://sima-njf.github.io/epiworldRcalibrate/articles/calibrating-windows.md)
-the calibration methods.
+explains the calibration methods and the words R0, Reff and known
+values;
+[`vignette("real-curves")`](https://sima-njf.github.io/epiworldRcalibrate/articles/real-curves.md)
+explains splitting, smoothing and recovering a curve.
 
 ``` r
 
@@ -34,10 +37,16 @@ library(epiworldRcalibrate)
 
 ## The data: COVID-19 waves of 2020 and dated measures
 
-`covid_waves_2020` holds the daily COVID-19 cases (by date of report) of
-27 waves of 2020 whose restrictions are dated in the Oxford COVID-19
-Government Response Tracker; `interventions` holds those restrictions,
-and the measures of the other outbreaks in the package.
+Two datasets go together:
+
+- `covid_waves_2020`: daily new COVID-19 cases (by date of report) for
+  27 waves of 2020, in countries and regions whose measures are dated by
+  the Oxford COVID-19 Government Response Tracker;
+- `interventions`: the dated measures, with a column `outbreak` that
+  names the curve they belong to (for example `"New Zealand COVID-19"`).
+  It also has the measures of the other outbreaks in the package.
+
+We start with the first wave in New Zealand:
 
 ``` r
 
@@ -64,8 +73,9 @@ nz_measures[, c("date", "measure", "kind", "scope")]
 
 ## 1. Where did the curve change?
 
-Cases by date of report have a weekly cycle, so the split adds
-day-of-week effects (`weekday = TRUE`):
+These cases are counted by date of report, which has a weekly rhythm, so
+we use `weekday = TRUE` (see
+[`vignette("real-curves")`](https://sima-njf.github.io/epiworldRcalibrate/articles/real-curves.md)):
 
 ``` r
 
@@ -83,11 +93,21 @@ plot(s, interventions = nz_measures, main = "New Zealand, first wave 2020")
 
 ![plot of chunk split](figures/interventions-split-1.png)
 
-The breakpoints come from the counts alone. Only then are they compared
-with the known restrictions: a breakpoint is an intervention cut when it
-comes 0 to 14 days after a restriction (14 days is the longest
-incubation period of COVID-19) and the growth rate falls there. Of
-several, the one with the largest fall is chosen.
+The split found one breakpoint, on 29 March: before it the cases grew by
+about 34% a day (growth rate +0.30), after it they fell by about 11% a
+day (-0.12).
+
+Note that the split did not use the measures at all. Only now do we
+compare the breakpoint with them.
+[`find_intervention()`](https://sima-njf.github.io/epiworldRcalibrate/reference/find_intervention.md)
+accepts a breakpoint as the intervention cut when:
+
+- it comes 0 to 14 days after a known restriction (14 days is the
+  longest incubation period of COVID-19, so a measure can take up to 14
+  days to show in the counts), and
+- the growth falls there.
+
+If several breakpoints qualify, it takes the one with the largest fall.
 
 ``` r
 
@@ -100,14 +120,16 @@ m
 #> Intervention cut: 2020-03-29 - 4 days after 2020-03-25 ( Non-essential workplaces closed ); growth +0.295 -> -0.117 per day.
 ```
 
-`max_lag` changes the 14 days, for a disease with a different incubation
-period.
+Here the cut is 4 days after non-essential workplaces were closed (25
+March). For a disease with a different incubation period, change the 14
+days with `max_lag`.
 
 ## 2. How did transmission change?
 
-We calibrate every part with DeepIMC and the SEIR model, with the known
+We calibrate both parts with DeepIMC and the SEIR model, with the known
 values of COVID-19 and an effective population of 10,000 (see
-[`vignette("real-curves")`](https://sima-njf.github.io/epiworldRcalibrate/articles/real-curves.md)):
+[`vignette("real-curves")`](https://sima-njf.github.io/epiworldRcalibrate/articles/real-curves.md)
+for why 10,000):
 
 ``` r
 
@@ -121,14 +143,14 @@ fit
 #> R0 = ptran x crate / recov; Reff = R0 x the share susceptible on the first day of the part.
 ```
 
-R0 describes a population in which everyone is susceptible; `Reff`, R0
-times the share still susceptible on the first day of the part, is the
-average number of people one infectious person infects at that time.
-After the cut the curve falls. A falling curve can come from a lower R0
-or from fewer susceptible people, and the counts alone do not tell these
-apart well, so R0 after the cut is uncertain (see its 95% range);
-`Reff`, which combines the two, is the better-determined number. Here it
-fell from 4.74 to 0.43.
+Look at **Reff** rather than R0. Reff is the number of people one
+infectious person infects on that day; R0 is the same number if everyone
+could still be infected. After the cut the curve falls, and a falling
+curve can come from a lower R0 or from fewer people who can still be
+infected; the counts cannot tell these apart well (see the wide 95%
+range of R0 after the cut). Reff combines the two, and is well
+determined. It fell from 4.74 before the cut to 0.43 after it: from
+almost 5 people infected by each case to fewer than 1.
 
 ``` r
 
@@ -141,11 +163,11 @@ plot(recover_curve(fit), interventions = nz_measures, main = "New Zealand: each 
 ## 3. The epidemic without the measure
 
 [`intervention_effect()`](https://sima-njf.github.io/epiworldRcalibrate/reference/intervention_effect.md)
-finds the cut with
-[`find_intervention()`](https://sima-njf.github.io/epiworldRcalibrate/reference/find_intervention.md)
-(or takes the one you give with `cut =`), runs the fit to the part
-before the cut 500 times over both parts, and compares the runs with the
-counts after the cut:
+finds the cut (with
+[`find_intervention()`](https://sima-njf.github.io/epiworldRcalibrate/reference/find_intervention.md)),
+takes the model calibrated on the part before the cut, and runs it 500
+times over both parts, as if nothing had changed at the cut. Then it
+compares these runs with the counts after the cut:
 
 ``` r
 
@@ -168,9 +190,16 @@ plot(eff)
 
 ![plot of chunk effect-plot](figures/interventions-effect-plot-1.png)
 
-The blue bands are each part’s own fit; the pink band is the part before
-the cut carried on as if nothing had changed. The summary is also a data
-frame:
+How to read this: after the cut, 1,055 cases were observed. Without the
+change, the model expects about 8,654 (95% interval 6,975 to 9,641), so
+about 88% of the expected cases did not happen.
+
+In the plot, the blue bands are the model calibrated on each part, and
+the pink band is the part before the cut continued as if nothing had
+changed. The gap between the pink band and the dots is the effect of the
+change.
+
+All the numbers are also in a data frame:
 
 ``` r
 
@@ -201,10 +230,9 @@ str(eff$summary)
 
 ## All 27 waves
 
-The same three steps for every wave. As in the paper, only waves with an
-intervention cut are calibrated, and a part with more than 10,000 cases
-(the effective population) is not calibrated, so the effect cannot be
-computed there.
+The same three steps for every wave. As in the paper, a wave is
+calibrated only if it has an intervention cut, and a part with more than
+10,000 cases (the effective population) is not calibrated.
 
 ``` r
 
@@ -301,17 +329,15 @@ rest
 #> 27       Japan       <NA>                                                       no intervention cut
 ```
 
-Over the 22 waves with an intervention cut that could be calibrated on
-both sides, a median of 68% of the cases expected without the change did
-not occur. Where the counts after the cut come close to the effective
-population, the fit after the cut describes an epidemic running out of
-susceptible people rather than one changed by the measure, and
-[`print()`](https://rdrr.io/r/base/print.html) of the effect says so. In
-Victoria and Israel the counts after the cut (8,111 and 9,664) come
-close to the effective population of 10,000: the runs of the part before
-the cut run out of susceptible people and expect fewer cases than were
-observed, so their negative shares “averted” mean only that the
-effective population is too small for these curves.
+In the 22 waves with a result, a median of 68% of the cases expected
+without the change did not happen.
+
+Two waves have negative values: Victoria and Israel. There, the counts
+after the cut (8,111 and 9,664) come close to the effective population
+of 10,000. The model runs out of people to infect and expects *fewer*
+cases than were observed. So these values do not mean the measures
+increased cases; they mean that 10,000 people is too small a population
+for these curves.
 
 ``` r
 
@@ -331,8 +357,9 @@ par(op)
 
 ## Comparing the methods
 
-The cases averted depend on the fit to the part before the cut. With the
-standard methods (minutes per part instead of a fraction of a second):
+The cases averted depend on how well the part before the cut is
+calibrated. Here is New Zealand with all five methods (the standard
+methods take minutes per part):
 
 ``` r
 
@@ -364,10 +391,11 @@ tab
 #> 5          68
 ```
 
-DeepIMC, ABC-SMC and differential evolution give nearly the same share
-averted (88%, 87%, 88%). ABC-MCMC’s interval for the cases expected
-without the change is very wide, and Nelder-Mead’s R0 before the cut
-(1.56) is far below the others, so they give smaller shares.
+DeepIMC, ABC-SMC and differential evolution agree: about 88%, 87%, 88%
+of the expected cases were averted. ABC-MCMC is very uncertain (its
+interval for the expected cases is very wide), and Nelder-Mead finds a
+much lower R0 before the cut (1.56), which does not match how fast the
+cases grew; both give smaller values.
 
 ``` r
 
@@ -380,10 +408,13 @@ par(op)
 
 ## Choosing the cut yourself
 
-The cut need not come from the segmented regression. To cut at a date
-known without looking at the counts, for example the day of the measure
-plus the mean incubation period (5 days for COVID-19), give it as
-`split` and `cut`:
+You do not have to use the breakpoint. You can cut on any day, for
+example the day of the measure plus the average incubation period (5
+days for COVID-19). Give that day to
+[`calibrate_curve()`](https://sima-njf.github.io/epiworldRcalibrate/reference/calibrate_curve.md)
+as `split` and to
+[`intervention_effect()`](https://sima-njf.github.io/epiworldRcalibrate/reference/intervention_effect.md)
+as `cut`:
 
 ``` r
 
@@ -406,10 +437,13 @@ intervention_effect(fit_own, cut = own, interventions = interventions, outbreak 
 #> A scenario of the model, not a forecast: it assumes that nothing but the measure changed at the cut.
 ```
 
+The result is almost the same as with the breakpoint, which is only one
+day earlier.
+
 ## Another outbreak: Hong Kong SARS 2003
 
-The functions work for any curve with dated measures. For SARS in Hong
-Kong (cases by date of onset, so `weekday = FALSE`), no breakpoint
+The same functions work for any curve with dated measures. For SARS in
+Hong Kong (cases by date of onset, so `weekday = FALSE`), no breakpoint
 qualifies as an intervention cut:
 
 ``` r
@@ -425,15 +459,16 @@ find_intervention(fit_hk, hk)
 #> No breakpoint comes 0 to 14 days after a known restriction with a fall in growth.
 ```
 
-The growth fell on 9 and on 26 March, each time one day *before* a
-measure (the closing of a hospital ward on 10 March; on 27 March, SARS
-made a notifiable disease and visits stopped, followed by school
-closures on 29 March). Counts by date of onset show an infection only
-after the incubation period, so these measures cannot have caused falls
-that came before them. The change at a breakpoint can still be studied
-by giving the cut yourself;
-[`intervention_effect()`](https://sima-njf.github.io/epiworldRcalibrate/reference/intervention_effect.md)
-then shows the epidemic as if the growth had not changed there:
+Why not? The growth fell on 9 March and on 26 March, each time one day
+*before* a measure (a hospital ward closed on 10 March; on 27 March SARS
+was made a notifiable disease and hospital visits stopped; schools
+closed on 29 March). Cases are counted on the day symptoms start, which
+is days after infection. So a measure cannot cause a fall that started
+before it.
+
+You can still look at the change on 26 March by giving the cut yourself.
+The result then describes the change in growth on that day, not the
+effect of a particular measure:
 
 ``` r
 
@@ -451,22 +486,22 @@ plot(eff_hk, main = "Hong Kong SARS 2003: the change on 26 March")
 
 ![plot of chunk sars-effect](figures/interventions-sars-effect-1.png)
 
-## What the numbers mean
+## Be careful with what the numbers mean
 
-- The breakpoints are found from the counts alone, and a measure is
-  linked to a breakpoint only by its timing. That a breakpoint follows a
-  measure does not prove that the measure caused it: other things change
-  at the same time (people’s own behaviour, testing, the weather).
-  Comparing with places without the measure (for example a
+- **Timing is not proof.** A measure is linked to a breakpoint only
+  because it came a few days before it. Other things may have changed at
+  the same time (people being more careful on their own, testing, the
+  weather). To show that a measure *caused* a change, compare with
+  places that did not take it (for example with a
   difference-in-differences comparison, as the paper does for Utah’s
-  2020 mask mandate) is needed for that.
-- The epidemic without the measure is a scenario of the model, not a
-  forecast: it assumes that nothing but the measure changed at the cut.
-- Each part is read as the epidemic of an effective population of `n`
-  people. When the counts after the cut approach `n`, the fall after the
-  cut can come from fewer susceptible people rather than from the
-  measure; when the counts before the cut are few, the runs of the part
-  before the cut may die out.
+  2020 mask mandate).
+- **It is a scenario, not a forecast.** “Without the measure” assumes
+  that nothing else changed at the cut.
+- **The effective population matters.** When the counts after the cut
+  come close to `n`, the model runs out of people to infect, and the
+  fall can come from that rather than from the measure. When there are
+  only a few cases before the cut, the model’s runs may die out, and no
+  result can be given.
 
 ## Versions
 

@@ -1,26 +1,30 @@
 # Real epidemic curves: smoothing, splitting and recovering the curve
 
-A real epidemic curve is not one window with constant parameters: people
-change their behaviour, measures are taken and lifted, reporting has a
-weekly cycle. This vignette shows how
+The model keeps its parameters the same over the days it is calibrated
+on. A real epidemic does not: people change their behaviour, measures
+are taken and lifted, and reports have a weekly rhythm. This vignette
+shows how
 [`calibrate_curve()`](https://sima-njf.github.io/epiworldRcalibrate/reference/calibrate_curve.md)
-handles a whole curve:
+deals with a whole real curve, in three steps:
 
-- **smoothing**: the counts can be smoothed before they are calibrated
-  (by default with a centred 7-day moving average) or used as they are;
-- **splitting**: the curve can be split where its growth rate changes
-  (segmented regression), and each part calibrated on its own, or
-  calibrated in one window;
-- **recovering the curve**:
-  [`recover_curve()`](https://sima-njf.github.io/epiworldRcalibrate/reference/recover_curve.md)
-  runs the agent-based model again from each part’s estimates, to show
-  the epidemic the estimates imply against the counts.
+1.  **Smoothing** (optional): daily counts jump up and down, for example
+    because fewer cases are reported at weekends. Smoothing replaces
+    each day’s count by an average over nearby days.
+2.  **Splitting** (optional): the curve is cut on the days where its
+    growth changes, and each part is calibrated on its own, with its own
+    R0.
+3.  **Recovering the curve**:
+    [`recover_curve()`](https://sima-njf.github.io/epiworldRcalibrate/reference/recover_curve.md)
+    runs the model again with each part’s estimates, so you can see
+    whether the model’s epidemic matches the counts.
 
-It uses the real data that come with the package.
+You can switch smoothing and splitting on or off. We use the real data
+that come with the package.
 [`vignette("calibrating-windows")`](https://sima-njf.github.io/epiworldRcalibrate/articles/calibrating-windows.md)
-introduces the five calibration methods, and
+explains the five calibration methods and the words used here (R0, Reff,
+known values);
 [`vignette("interventions")`](https://sima-njf.github.io/epiworldRcalibrate/articles/interventions.md)
-uses the splits to study interventions.
+uses the splits to study measures such as lockdowns.
 
 ``` r
 
@@ -29,8 +33,9 @@ library(epiworldRcalibrate)
 
 ## The data in the package
 
-Every dataset is loaded with
-[`data()`](https://rdrr.io/r/utils/data.html):
+Each dataset is loaded with
+[`data()`](https://rdrr.io/r/utils/data.html), for example
+`data(sars_hongkong_2003)`:
 
 | Dataset | What | Days |
 |----|----|----|
@@ -51,6 +56,9 @@ Every dataset is loaded with
 | `interventions` | dated measures of these outbreaks | 117 measures |
 | `disease_parameters` | incubation period and serial interval of each disease |  |
 
+Most datasets have one row per day, with the date and the number of new
+cases:
+
 ``` r
 
 data(sars_hongkong_2003)
@@ -63,6 +71,8 @@ head(sars_hongkong_2003)
 #> 5 2003-02-19     0
 #> 6 2003-02-20     0
 ```
+
+Six of the outbreaks:
 
 ``` r
 
@@ -86,11 +96,13 @@ par(op)
 
 ## Known values and the effective population
 
-Besides the counts, the models need the known values of the disease
-([`vignette("calibrating-windows")`](https://sima-njf.github.io/epiworldRcalibrate/articles/calibrating-windows.md)).
+Besides the counts, a method needs three known values: the population
+`n`, the recovery rate `recov` (1 / the days a person stays infectious)
+and, for SEIR, the incubation period `incub`.
 [`known_values()`](https://sima-njf.github.io/epiworldRcalibrate/reference/known_values.md)
-gives those of the paper, from the incubation period and serial interval
-in `disease_parameters`:
+gives them for each disease, from the incubation period and the serial
+interval (the days between one person falling ill and the person they
+infect falling ill) in `disease_parameters`:
 
 ``` r
 
@@ -115,20 +127,27 @@ kv
 #> [1] 6.4
 ```
 
-The networks were trained on populations of 5,000 to 10,000 people. As
-in the paper, every curve is read as the epidemic of an *effective
-population* of 10,000: the people who could be reached by the outbreak
-the counts come from. A part of a curve with more cases than that cannot
-be calibrated and is skipped with a warning.
+So for SARS the model uses an incubation period of 6.4 days and an
+infectious period of 4 days (`recov` = 1/4).
+
+**Why n = 10,000?** Hong Kong has millions of people, but SARS reached
+only a small group of them. The networks were trained on populations of
+5,000 to 10,000. As in the paper, we read every curve as the epidemic of
+10,000 people: the people the outbreak could reach (the *effective
+population*). A part of a curve with more than 10,000 cases cannot be
+calibrated this way, and
+[`calibrate_curve()`](https://sima-njf.github.io/epiworldRcalibrate/reference/calibrate_curve.md)
+skips it with a warning.
 
 ## Splitting a curve
 
 [`split_curve()`](https://sima-njf.github.io/epiworldRcalibrate/reference/split_curve.md)
-fits a negative binomial regression of the daily counts on time whose
-slope (the growth rate of the log counts per day) changes at breakpoints
-(Muggeo 2003; Kuechenhoff et al. 2021). The number of breakpoints, 0 to
-5, is chosen by BIC among the fits whose parts all have at least 15
-days.
+finds the days on which the growth of the curve changes, the
+**breakpoints**. It fits a line to the logarithm of the counts that is
+allowed to bend on a few days (a *segmented regression*; Muggeo 2003;
+Kuechenhoff et al. 2021). It tries 0 to 5 bends and keeps the number
+that describes the curve best without too many bends (by BIC). Every
+part has at least 15 days.
 
 ``` r
 
@@ -146,9 +165,16 @@ s
 #>     4    90 107 2003-05-15 2003-06-01   18    26
 ```
 
+How to read this: SARS in Hong Kong was split into 4 parts. The **growth
+rate** is per day: +0.23 means the counts grew by about 26% a day, and
+-0.06 that they fell by about 6% a day. The curve grew fast until 9
+March, more slowly until 26 March, and then fell.
+
 [`plot()`](https://rdrr.io/r/graphics/plot.default.html) shows the
-counts, the regression and the growth rate of each part; `interventions`
-marks the known measures (here the ones in the package for Hong Kong):
+counts (dots), their 7-day average (grey line), the fitted line with the
+growth rate of each part (blue), and the breakpoints (dashed).
+`interventions` adds the known measures as numbered dotted lines, listed
+under the plot:
 
 ``` r
 
@@ -168,18 +194,23 @@ plot(s, interventions = hk, main = "Hong Kong SARS 2003")
 
 ![plot of chunk split-plot](figures/curves-split-plot-1.png)
 
-For counts by date of report, which have a weekly cycle, use
-`weekday = TRUE` to add day-of-week effects to the regression.
+For counts by date of **report**, which have a weekly rhythm, use
+`weekday = TRUE`: the split then allows each day of the week its own
+level, so a quiet Sunday is not taken for a breakpoint.
 
 ## Calibrating a curve: with or without smoothing, with or without splitting
 
 [`calibrate_curve()`](https://sima-njf.github.io/epiworldRcalibrate/reference/calibrate_curve.md)
-does the split, the smoothing and the calibration. Its two switches are
-`split` (`TRUE`, `FALSE`, or the days at which new parts start) and
-`smoothing` (`TRUE` or `"ma7"` for the 7-day moving average, `FALSE` or
-`"none"` for the raw counts, or the other smoothers of
-[`smooth_cases()`](https://sima-njf.github.io/epiworldRcalibrate/reference/smooth_cases.md)).
-Here are the four combinations with DeepIMC:
+does all three steps. It has two switches:
+
+- `split = TRUE` cuts the curve at the breakpoints; `split = FALSE`
+  calibrates the whole curve as one window. You can also give the days
+  yourself, for example `split = as.Date("2003-03-26")`.
+- `smoothing = TRUE` uses the 7-day average (the average of each day and
+  the 3 days on either side); `smoothing = FALSE` uses the counts as
+  they are.
+
+Here are the four combinations, all with DeepIMC and the SEIR model:
 
 ``` r
 
@@ -204,17 +235,20 @@ fits$`one window, raw`
 #> R0 = ptran x crate / recov; Reff = R0 x the share susceptible on the first day of the part.
 ```
 
-Each part has its own R0 with a 95% range and its own effective
-reproduction number on its first day (`Reff`, R0 times the share still
-susceptible).
+With the split, each part has its own R0 (with its 95% range) and its
+own Reff on its first day. R0 is highest in the first part. In the last
+two parts Reff is below 1: each infectious person infected fewer than
+one other person, so the outbreak was shrinking. In one window there is
+just one R0 for the whole outbreak.
 
 ## Recovering the curve
 
+Do the estimates make sense?
 [`recover_curve()`](https://sima-njf.github.io/epiworldRcalibrate/reference/recover_curve.md)
-runs the agent-based model 500 times over each part, from the part’s
-estimated starting state with parameters drawn from its uncertainty. Its
-median and 95% band are the epidemic the estimates imply; if the
-calibration is good, they follow the observed counts.
+checks this. It runs the model 500 times over each part, starting from
+the estimated state of the part and using its estimated parameters. The
+blue line is the middle run and the shaded area the 95% band. If the
+calibration is good, they follow the counts (dots):
 
 ``` r
 
@@ -230,10 +264,14 @@ for (nm in names(runs)) plot(runs[[nm]], main = nm, cex.main = 0.95)
 par(op)
 ```
 
-How close each version comes to the raw counts: the mean absolute error
-of the median, the share of days inside the 95% band, and the interval
-score (band width plus a penalty for each count outside it; lower is
-better):
+Three numbers say how close each version comes to the counts:
+
+- `MAE`: the average distance between the middle run and the counts
+  (smaller is better);
+- `coverage`: the share of days whose count is inside the 95% band
+  (about 95% is good);
+- `interval_score`: the width of the band plus a penalty for every count
+  outside it (smaller is better).
 
 ``` r
 
@@ -250,11 +288,13 @@ round(t(sapply(runs, score_run)), 2)
 #> one window, raw      70.82    46.73        1024.63
 ```
 
-A single window with constant parameters must describe the rise and the
-fall of the outbreak with one R0; the split lets each part have its own.
+Splitting helps a lot here: one R0 cannot describe both the rise and the
+fall of the outbreak. Smoothing changes little for this curve, because
+SARS cases by date of onset have no weekly rhythm.
 
-`run_on = TRUE` also runs each part’s fit on over the next part, as if
-nothing had changed at the breakpoint;
+With `run_on = TRUE`, each part’s fit also continues over the next part,
+as if nothing had changed at the breakpoint (pink). The gap between the
+pink band and the counts shows how much the change mattered.
 [`vignette("interventions")`](https://sima-njf.github.io/epiworldRcalibrate/articles/interventions.md)
 builds on this.
 
@@ -269,9 +309,10 @@ plot(recover_curve(fits$`split, smoothed`, run_on = TRUE), interventions = hk,
 
 ## The five methods on the same curve
 
-`method` chooses the calibration method of every part: `"DeepIMC"`,
+`method` chooses the calibration method for every part: `"DeepIMC"`,
 `"ABC_SMC"`, `"ABC_MCMC"`, `"DE"` or `"NELDERMEAD"`. The standard
-methods take minutes per part instead of a fraction of a second.
+methods take minutes per part (see `seconds`); DeepIMC a fraction of a
+second.
 
 ``` r
 
@@ -309,10 +350,11 @@ tab
 #> 20 NELDERMEAD    4 2003-05-15 2003-06-01 3.98       NA       NA   0.940
 ```
 
-In the parts where the curve falls (parts 3 and 4), R0 is poorly
-determined: a high R0 with many people already immune and a low R0 with
-few give the same fall. What shapes the curve is the effective
-reproduction number on the first day of each part:
+The methods give different values of R0, most of all in part 3, where
+the curve falls. That is expected. A falling curve can come from a high
+R0 when many people are already immune, or from a low R0 when few are:
+the counts look the same. What the counts do show is Reff, R0 times the
+share of people who can still be infected:
 
 ``` r
 
@@ -330,8 +372,7 @@ In part 3, R0 ranges from 0.85 to 3.65 across the methods, while Reff is
 0.53 to 0.67 for all but ABC-MCMC, whose fits are the poorest on this
 curve (see the scores below).
 
-The epidemic each method’s fits imply, and how close it comes to the
-counts:
+The curve each method’s estimates give, and the three scores:
 
 ``` r
 
@@ -356,9 +397,9 @@ round(t(sapply(runs_m, score_run)), 2)
 
 ## SEIR or SIR: Utah COVID-19 hospital admissions
 
-The same curve can be calibrated with either model. The Utah COVID-19
-admissions of fall and winter 2020 (by day of admission, so no weekly
-cycle from reporting):
+You can calibrate the same curve with either model. Here: COVID-19
+hospital admissions in Utah in fall and winter 2020. They are counted by
+day of admission, so they have no weekly reporting rhythm.
 
 ``` r
 
@@ -405,15 +446,16 @@ par(op)
 ## Smoothing options
 
 [`smooth_cases()`](https://sima-njf.github.io/epiworldRcalibrate/reference/smooth_cases.md)
-is the smoother behind
-[`calibrate_curve()`](https://sima-njf.github.io/epiworldRcalibrate/reference/calibrate_curve.md).
-Besides the 7-day moving average (`"ma7"`) and the raw counts
-(`"none"`), it offers a Gaussian kernel with a bandwidth given as a
-fraction of the series (`0.2`), chosen by leave-one-out cross-validation
-of the counts (`"cv"`), or chosen by calibrating DeepIMC on held-out
-days (`"calibration"`: the counts are smoothed from every other day
-only, calibrated and run, and scored against the days left out; it takes
-about two minutes per part).
+does the smoothing inside
+[`calibrate_curve()`](https://sima-njf.github.io/epiworldRcalibrate/reference/calibrate_curve.md),
+and you can use it on its own. The 7-day average is the usual choice.
+The other options use a weighted average over nearby days (a Gaussian
+*kernel*), where you choose how wide it is:
+
+- `0.2`: 20% of the length of the curve;
+- `"cv"`: the width that best predicts each day from the other days;
+- `"calibration"`: the width that gives DeepIMC the best fit on days it
+  did not see (slower: about two minutes per part).
 
 ``` r
 
@@ -435,13 +477,13 @@ legend("topright", names(sm), col = cols, lwd = 2, bty = "n", cex = 0.85)
 
 ![plot of chunk smoothers](figures/curves-smoothers-1.png)
 
-The same options go to `calibrate_curve(smoothing = )`, for example
-`smoothing = "calibration"` (with `cores` for the model runs) or
-`smoothing = 0.2`.
+The same options work in
+[`calibrate_curve()`](https://sima-njf.github.io/epiworldRcalibrate/reference/calibrate_curve.md),
+for example `smoothing = "cv"` or `smoothing = 0.2`.
 
 ## Summary of the options
 
-| Argument of [`calibrate_curve()`](https://sima-njf.github.io/epiworldRcalibrate/reference/calibrate_curve.md) | Values |
+| Argument of [`calibrate_curve()`](https://sima-njf.github.io/epiworldRcalibrate/reference/calibrate_curve.md) | What to give |
 |----|----|
 | `model` | `"SEIR"`, `"SIR"` |
 | `method` | `"DeepIMC"`, `"ABC_SMC"`, `"ABC_MCMC"`, `"DE"`, `"NELDERMEAD"` |

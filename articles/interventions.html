@@ -63,41 +63,52 @@
 
     
     
-<p>When a restriction is introduced (schools closed, gatherings banned,
-a stay-at-home order), the growth of an epidemic curve often changes
-some days later. This vignette shows the three steps the package offers
-to study such a change, as in the paper:</p>
+<p>When a government closes schools, bans gatherings or asks people to
+stay home, the number of new cases often starts to fall some days later.
+This vignette shows how to study such a change in three steps, as in the
+paper:</p>
 <ol style="list-style-type: decimal">
 <li>
 <strong>Where did the curve change?</strong>
-<code><a href="../reference/split_curve.html">split_curve()</a></code> finds the breakpoints of the growth rate from
-the counts alone; <code><a href="../reference/find_intervention.html">find_intervention()</a></code> then checks whether
-one of them follows a known restriction within the incubation period and
-the growth falls there (the <em>intervention cut</em>).</li>
+<code><a href="../reference/split_curve.html">split_curve()</a></code> finds the days on which the growth of the
+curve changed (the <em>breakpoints</em>), from the counts alone.
+<code><a href="../reference/find_intervention.html">find_intervention()</a></code> then looks for a breakpoint that comes
+0 to 14 days after a known measure and where the growth fell. That
+breakpoint is the <strong>intervention cut</strong>.</li>
 <li>
 <strong>How did transmission change?</strong>
-<code><a href="../reference/calibrate_curve.html">calibrate_curve()</a></code> calibrates the parts before and after the
-cut, each with its own R0 and effective reproduction number.</li>
+<code><a href="../reference/calibrate_curve.html">calibrate_curve()</a></code> calibrates the part before the cut and
+the part after it, each with its own R0 and Reff.</li>
 <li>
-<strong>What if the measure had not been taken?</strong>
-<code><a href="../reference/intervention_effect.html">intervention_effect()</a></code> runs the fit to the part before the
-cut on over the part after it, as if transmission had not changed, and
-compares the cases it expects with the cases observed: the cases
-averted.</li>
+<strong>What would have happened without the measure?</strong>
+<code><a href="../reference/intervention_effect.html">intervention_effect()</a></code> takes the model calibrated on the
+part <em>before</em> the cut and lets it run on over the part
+<em>after</em> the cut, as if nothing had changed. The difference
+between the cases this run expects and the cases that were observed is
+the number of <strong>cases averted</strong>.</li>
 </ol>
-<p><code><a href="../articles/real-curves.html">vignette("real-curves")</a></code> explains splitting, smoothing
-and recovering a curve; <code><a href="../articles/calibrating-windows.html">vignette("calibrating-windows")</a></code> the
-calibration methods.</p>
+<p><code><a href="../articles/calibrating-windows.html">vignette("calibrating-windows")</a></code> explains the calibration
+methods and the words R0, Reff and known values;
+<code><a href="../articles/real-curves.html">vignette("real-curves")</a></code> explains splitting, smoothing and
+recovering a curve.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://sima-njf.github.io/epiworldRcalibrate/">epiworldRcalibrate</a></span><span class="op">)</span></span></code></pre></div>
 <div class="section level2">
 <h2 id="the-data-covid-19-waves-of-2020-and-dated-measures">The data: COVID-19 waves of 2020 and dated measures<a class="anchor" aria-label="anchor" href="#the-data-covid-19-waves-of-2020-and-dated-measures"></a>
 </h2>
-<p><code>covid_waves_2020</code> holds the daily COVID-19 cases (by date
-of report) of 27 waves of 2020 whose restrictions are dated in the
-Oxford COVID-19 Government Response Tracker; <code>interventions</code>
-holds those restrictions, and the measures of the other outbreaks in the
-package.</p>
+<p>Two datasets go together:</p>
+<ul>
+<li>
+<code>covid_waves_2020</code>: daily new COVID-19 cases (by date of
+report) for 27 waves of 2020, in countries and regions whose measures
+are dated by the Oxford COVID-19 Government Response Tracker;</li>
+<li>
+<code>interventions</code>: the dated measures, with a column
+<code>outbreak</code> that names the curve they belong to (for example
+<code>"New Zealand COVID-19"</code>). It also has the measures of the
+other outbreaks in the package.</li>
+</ul>
+<p>We start with the first wave in New Zealand:</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">covid_waves_2020</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">interventions</span><span class="op">)</span></span>
@@ -122,8 +133,9 @@ package.</p>
 <div class="section level2">
 <h2 id="where-did-the-curve-change">1. Where did the curve change?<a class="anchor" aria-label="anchor" href="#where-did-the-curve-change"></a>
 </h2>
-<p>Cases by date of report have a weekly cycle, so the split adds
-day-of-week effects (<code>weekday = TRUE</code>):</p>
+<p>These cases are counted by date of report, which has a weekly rhythm,
+so we use <code>weekday = TRUE</code> (see
+<code><a href="../articles/real-curves.html">vignette("real-curves")</a></code>):</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">s</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/split_curve.html">split_curve</a></span><span class="op">(</span><span class="va">nz</span><span class="op">$</span><span class="va">cases</span>, <span class="va">nz</span><span class="op">$</span><span class="va">date</span>, weekday <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="va">s</span></span>
@@ -138,11 +150,20 @@ day-of-week effects (<code>weekday = TRUE</code>):</p>
 <div class="figure">
 <p><img src="figures/interventions-split-1.png" alt="plot of chunk split" width="100%"></p>
 </div>
-<p>The breakpoints come from the counts alone. Only then are they
-compared with the known restrictions: a breakpoint is an intervention
-cut when it comes 0 to 14 days after a restriction (14 days is the
-longest incubation period of COVID-19) and the growth rate falls there.
-Of several, the one with the largest fall is chosen.</p>
+<p>The split found one breakpoint, on 29 March: before it the cases grew
+by about 34% a day (growth rate +0.30), after it they fell by about 11%
+a day (-0.12).</p>
+<p>Note that the split did not use the measures at all. Only now do we
+compare the breakpoint with them. <code><a href="../reference/find_intervention.html">find_intervention()</a></code>
+accepts a breakpoint as the intervention cut when:</p>
+<ul>
+<li>it comes 0 to 14 days after a known restriction (14 days is the
+longest incubation period of COVID-19, so a measure can take up to 14
+days to show in the counts), and</li>
+<li>the growth falls there.</li>
+</ul>
+<p>If several breakpoints qualify, it takes the one with the largest
+fall.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">m</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/find_intervention.html">find_intervention</a></span><span class="op">(</span><span class="va">s</span>, <span class="va">interventions</span>, outbreak <span class="op">=</span> <span class="st">"New Zealand COVID-19"</span><span class="op">)</span></span>
 <span><span class="va">m</span></span>
@@ -151,15 +172,16 @@ Of several, the one with the largest fall is chosen.</p>
 <span><span class="co">#&gt;  lag_days qualifies chosen</span></span>
 <span><span class="co">#&gt;         4      TRUE   TRUE</span></span>
 <span><span class="co">#&gt; Intervention cut: 2020-03-29 - 4 days after 2020-03-25 ( Non-essential workplaces closed ); growth +0.295 -&gt; -0.117 per day.</span></span></code></pre></div>
-<p><code>max_lag</code> changes the 14 days, for a disease with a
-different incubation period.</p>
+<p>Here the cut is 4 days after non-essential workplaces were closed (25
+March). For a disease with a different incubation period, change the 14
+days with <code>max_lag</code>.</p>
 </div>
 <div class="section level2">
 <h2 id="how-did-transmission-change">2. How did transmission change?<a class="anchor" aria-label="anchor" href="#how-did-transmission-change"></a>
 </h2>
-<p>We calibrate every part with DeepIMC and the SEIR model, with the
+<p>We calibrate both parts with DeepIMC and the SEIR model, with the
 known values of COVID-19 and an effective population of 10,000 (see
-<code><a href="../articles/real-curves.html">vignette("real-curves")</a></code>):</p>
+<code><a href="../articles/real-curves.html">vignette("real-curves")</a></code> for why 10,000):</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">kv</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/known_values.html">known_values</a></span><span class="op">(</span><span class="st">"COVID-19"</span>, <span class="st">"SEIR"</span><span class="op">)</span></span>
 <span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/calibrate_curve.html">calibrate_curve</a></span><span class="op">(</span><span class="va">nz</span><span class="op">$</span><span class="va">cases</span>, <span class="va">nz</span><span class="op">$</span><span class="va">date</span>, model <span class="op">=</span> <span class="st">"SEIR"</span>, method <span class="op">=</span> <span class="st">"DeepIMC"</span>, weekday <span class="op">=</span> <span class="cn">TRUE</span>, known <span class="op">=</span> <span class="va">kv</span><span class="op">)</span></span>
@@ -169,14 +191,14 @@ known values of COVID-19 and an effective population of 10,000 (see
 <span><span class="co">#&gt;     1 2020-03-01 2020-03-28   28   450 4.74     4.49     5.01 4.740   7.060</span></span>
 <span><span class="co">#&gt;     2 2020-03-29 2020-05-31   64  1060 2.54     1.61     2.94 0.429   0.127</span></span>
 <span><span class="co">#&gt; R0 = ptran x crate / recov; Reff = R0 x the share susceptible on the first day of the part.</span></span></code></pre></div>
-<p>R0 describes a population in which everyone is susceptible;
-<code>Reff</code>, R0 times the share still susceptible on the first day
-of the part, is the average number of people one infectious person
-infects at that time. After the cut the curve falls. A falling curve can
-come from a lower R0 or from fewer susceptible people, and the counts
-alone do not tell these apart well, so R0 after the cut is uncertain
-(see its 95% range); <code>Reff</code>, which combines the two, is the
-better-determined number. Here it fell from 4.74 to 0.43.</p>
+<p>Look at <strong>Reff</strong> rather than R0. Reff is the number of
+people one infectious person infects on that day; R0 is the same number
+if everyone could still be infected. After the cut the curve falls, and
+a falling curve can come from a lower R0 or from fewer people who can
+still be infected; the counts cannot tell these apart well (see the wide
+95% range of R0 after the cut). Reff combines the two, and is well
+determined. It fell from 4.74 before the cut to 0.43 after it: from
+almost 5 people infected by each case to fewer than 1.</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span>mar <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">7.5</span>, <span class="fl">4</span>, <span class="fl">3</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="fu"><a href="../reference/recover_curve.html">recover_curve</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span>, interventions <span class="op">=</span> <span class="va">nz_measures</span>, main <span class="op">=</span> <span class="st">"New Zealand: each part calibrated by DeepIMC"</span><span class="op">)</span></span></code></pre></div>
@@ -187,11 +209,11 @@ better-determined number. Here it fell from 4.74 to 0.43.</p>
 <div class="section level2">
 <h2 id="the-epidemic-without-the-measure">3. The epidemic without the measure<a class="anchor" aria-label="anchor" href="#the-epidemic-without-the-measure"></a>
 </h2>
-<p><code><a href="../reference/intervention_effect.html">intervention_effect()</a></code> finds the cut with
-<code><a href="../reference/find_intervention.html">find_intervention()</a></code> (or takes the one you give with
-<code>cut =</code>), runs the fit to the part before the cut 500 times
-over both parts, and compares the runs with the counts after the
-cut:</p>
+<p><code><a href="../reference/intervention_effect.html">intervention_effect()</a></code> finds the cut (with
+<code><a href="../reference/find_intervention.html">find_intervention()</a></code>), takes the model calibrated on the
+part before the cut, and runs it 500 times over both parts, as if
+nothing had changed at the cut. Then it compares these runs with the
+counts after the cut:</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">eff</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/intervention_effect.html">intervention_effect</a></span><span class="op">(</span><span class="va">fit</span>, interventions <span class="op">=</span> <span class="va">interventions</span>, outbreak <span class="op">=</span> <span class="st">"New Zealand COVID-19"</span><span class="op">)</span></span>
 <span><span class="va">eff</span></span>
@@ -208,9 +230,14 @@ cut:</p>
 <div class="figure">
 <p><img src="figures/interventions-effect-plot-1.png" alt="plot of chunk effect-plot" width="100%"></p>
 </div>
-<p>The blue bands are each part’s own fit; the pink band is the part
-before the cut carried on as if nothing had changed. The summary is also
-a data frame:</p>
+<p>How to read this: after the cut, 1,055 cases were observed. Without
+the change, the model expects about 8,654 (95% interval 6,975 to 9,641),
+so about 88% of the expected cases did not happen.</p>
+<p>In the plot, the blue bands are the model calibrated on each part,
+and the pink band is the part before the cut continued as if nothing had
+changed. The gap between the pink band and the dots is the effect of the
+change.</p>
+<p>All the numbers are also in a data frame:</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/str.html" class="external-link">str</a></span><span class="op">(</span><span class="va">eff</span><span class="op">$</span><span class="va">summary</span><span class="op">)</span></span>
 <span><span class="co">#&gt; 'data.frame':    1 obs. of  21 variables:</span></span>
@@ -239,10 +266,9 @@ a data frame:</p>
 <div class="section level2">
 <h2 id="all-27-waves">All 27 waves<a class="anchor" aria-label="anchor" href="#all-27-waves"></a>
 </h2>
-<p>The same three steps for every wave. As in the paper, only waves with
-an intervention cut are calibrated, and a part with more than 10,000
-cases (the effective population) is not calibrated, so the effect cannot
-be computed there.</p>
+<p>The same three steps for every wave. As in the paper, a wave is
+calibrated only if it has an intervention cut, and a part with more than
+10,000 cases (the effective population) is not calibrated.</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">one_wave</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">r</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">w</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">covid_waves_2020</span>, <span class="va">region</span> <span class="op">==</span> <span class="va">r</span><span class="op">)</span></span>
@@ -331,17 +357,14 @@ be computed there.</p>
 <span><span class="co">#&gt; 20   Lithuania 2020-03-23    the runs of the part before the cut die out (few cases before the cut)</span></span>
 <span><span class="co">#&gt; 25     Austria 2020-03-25 a part next to the cut has more than 10000 cases, so it is not calibrated</span></span>
 <span><span class="co">#&gt; 27       Japan       &lt;NA&gt;                                                       no intervention cut</span></span></code></pre></div>
-<p>Over the 22 waves with an intervention cut that could be calibrated
-on both sides, a median of 68% of the cases expected without the change
-did not occur. Where the counts after the cut come close to the
-effective population, the fit after the cut describes an epidemic
-running out of susceptible people rather than one changed by the
-measure, and <code><a href="https://rdrr.io/r/base/print.html" class="external-link">print()</a></code> of the effect says so. In Victoria and
-Israel the counts after the cut (8,111 and 9,664) come close to the
-effective population of 10,000: the runs of the part before the cut run
-out of susceptible people and expect fewer cases than were observed, so
-their negative shares “averted” mean only that the effective population
-is too small for these curves.</p>
+<p>In the 22 waves with a result, a median of 68% of the cases expected
+without the change did not happen.</p>
+<p>Two waves have negative values: Victoria and Israel. There, the
+counts after the cut (8,111 and 9,664) come close to the effective
+population of 10,000. The model runs out of people to infect and expects
+<em>fewer</em> cases than were observed. So these values do not mean the
+measures increased cases; they mean that 10,000 people is too small a
+population for these curves.</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">done</span> <span class="op">&lt;-</span> <span class="va">done</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/order.html" class="external-link">order</a></span><span class="op">(</span><span class="va">done</span><span class="op">$</span><span class="va">averted_pct</span><span class="op">)</span>, <span class="op">]</span></span>
 <span><span class="va">op</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span>mar <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">4</span>, <span class="fl">9</span>, <span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span>, las <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
@@ -357,9 +380,9 @@ is too small for these curves.</p>
 <div class="section level2">
 <h2 id="comparing-the-methods">Comparing the methods<a class="anchor" aria-label="anchor" href="#comparing-the-methods"></a>
 </h2>
-<p>The cases averted depend on the fit to the part before the cut. With
-the standard methods (minutes per part instead of a fraction of a
-second):</p>
+<p>The cases averted depend on how well the part before the cut is
+calibrated. Here is New Zealand with all five methods (the standard
+methods take minutes per part):</p>
 <div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">methods</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"DeepIMC"</span>, <span class="st">"ABC_SMC"</span>, <span class="st">"ABC_MCMC"</span>, <span class="st">"DE"</span>, <span class="st">"NELDERMEAD"</span><span class="op">)</span></span>
 <span><span class="va">by_method</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/setNames.html" class="external-link">setNames</a></span><span class="op">(</span><span class="va">methods</span>, <span class="va">methods</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">mm</span><span class="op">)</span> <span class="op">{</span></span>
@@ -387,10 +410,11 @@ second):</p>
 <span><span class="co">#&gt; 3          73</span></span>
 <span><span class="co">#&gt; 4          88</span></span>
 <span><span class="co">#&gt; 5          68</span></span></code></pre></div>
-<p>DeepIMC, ABC-SMC and differential evolution give nearly the same
-share averted (88%, 87%, 88%). ABC-MCMC’s interval for the cases
-expected without the change is very wide, and Nelder-Mead’s R0 before
-the cut (1.56) is far below the others, so they give smaller shares.</p>
+<p>DeepIMC, ABC-SMC and differential evolution agree: about 88%, 87%,
+88% of the expected cases were averted. ABC-MCMC is very uncertain (its
+interval for the expected cases is very wide), and Nelder-Mead finds a
+much lower R0 before the cut (1.56), which does not match how fast the
+cases grew; both give smaller values.</p>
 <div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">op</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span>mfrow <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3</span>, <span class="fl">2</span><span class="op">)</span>, mar <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">3</span>, <span class="fl">4</span>, <span class="fl">4</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="kw">for</span> <span class="op">(</span><span class="va">mm</span> <span class="kw">in</span> <span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">by_method</span><span class="op">)</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">by_method</span><span class="op">[[</span><span class="va">mm</span><span class="op">]</span><span class="op">]</span>, main <span class="op">=</span> <span class="va">mm</span><span class="op">)</span></span>
@@ -402,10 +426,11 @@ the cut (1.56) is far below the others, so they give smaller shares.</p>
 <div class="section level2">
 <h2 id="choosing-the-cut-yourself">Choosing the cut yourself<a class="anchor" aria-label="anchor" href="#choosing-the-cut-yourself"></a>
 </h2>
-<p>The cut need not come from the segmented regression. To cut at a date
-known without looking at the counts, for example the day of the measure
-plus the mean incubation period (5 days for COVID-19), give it as
-<code>split</code> and <code>cut</code>:</p>
+<p>You do not have to use the breakpoint. You can cut on any day, for
+example the day of the measure plus the average incubation period (5
+days for COVID-19). Give that day to <code><a href="../reference/calibrate_curve.html">calibrate_curve()</a></code> as
+<code>split</code> and to <code><a href="../reference/intervention_effect.html">intervention_effect()</a></code> as
+<code>cut</code>:</p>
 <div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">measure_day</span> <span class="op">&lt;-</span> <span class="va">m</span><span class="op">$</span><span class="va">measure_date</span><span class="op">[</span><span class="va">m</span><span class="op">$</span><span class="va">chosen</span><span class="op">]</span></span>
 <span><span class="va">own</span> <span class="op">&lt;-</span> <span class="va">measure_day</span> <span class="op">+</span> <span class="fl">5</span></span>
@@ -424,13 +449,15 @@ plus the mean incubation period (5 days for COVID-19), give it as
 <span><span class="co">#&gt; Cases in the 63 days after the cut: observed 992 ; expected without the change 8,566 (95% interval 6,777 to 9,614) </span></span>
 <span><span class="co">#&gt; Averted: 7,574 cases, 88% (85% to 90%); over the first 28 days 88%</span></span>
 <span><span class="co">#&gt; A scenario of the model, not a forecast: it assumes that nothing but the measure changed at the cut.</span></span></code></pre></div>
+<p>The result is almost the same as with the breakpoint, which is only
+one day earlier.</p>
 </div>
 <div class="section level2">
 <h2 id="another-outbreak-hong-kong-sars-2003">Another outbreak: Hong Kong SARS 2003<a class="anchor" aria-label="anchor" href="#another-outbreak-hong-kong-sars-2003"></a>
 </h2>
-<p>The functions work for any curve with dated measures. For SARS in
-Hong Kong (cases by date of onset, so <code>weekday = FALSE</code>), no
-breakpoint qualifies as an intervention cut:</p>
+<p>The same functions work for any curve with dated measures. For SARS
+in Hong Kong (cases by date of onset, so <code>weekday = FALSE</code>),
+no breakpoint qualifies as an intervention cut:</p>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">hk</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">interventions</span>, <span class="va">outbreak</span> <span class="op">==</span> <span class="st">"Hong Kong SARS 2003"</span><span class="op">)</span></span>
 <span><span class="va">fit_hk</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/calibrate_curve.html">calibrate_curve</a></span><span class="op">(</span><span class="va">sars_hongkong_2003</span><span class="op">$</span><span class="va">cases</span>, <span class="va">sars_hongkong_2003</span><span class="op">$</span><span class="va">date</span>, model <span class="op">=</span> <span class="st">"SEIR"</span>,</span>
@@ -441,15 +468,15 @@ breakpoint qualifies as an intervention cut:</p>
 <span><span class="co">#&gt;              40 2003-03-26        0.0795      -0.0601 -0.140         &lt;NA&gt;    &lt;NA&gt;       NA     FALSE  FALSE</span></span>
 <span><span class="co">#&gt;              90 2003-05-15       -0.0601      -0.0781 -0.018         &lt;NA&gt;    &lt;NA&gt;       NA     FALSE  FALSE</span></span>
 <span><span class="co">#&gt; No breakpoint comes 0 to 14 days after a known restriction with a fall in growth.</span></span></code></pre></div>
-<p>The growth fell on 9 and on 26 March, each time one day
-<em>before</em> a measure (the closing of a hospital ward on 10 March;
-on 27 March, SARS made a notifiable disease and visits stopped, followed
-by school closures on 29 March). Counts by date of onset show an
-infection only after the incubation period, so these measures cannot
-have caused falls that came before them. The change at a breakpoint can
-still be studied by giving the cut yourself;
-<code><a href="../reference/intervention_effect.html">intervention_effect()</a></code> then shows the epidemic as if the
-growth had not changed there:</p>
+<p>Why not? The growth fell on 9 March and on 26 March, each time one
+day <em>before</em> a measure (a hospital ward closed on 10 March; on 27
+March SARS was made a notifiable disease and hospital visits stopped;
+schools closed on 29 March). Cases are counted on the day symptoms
+start, which is days after infection. So a measure cannot cause a fall
+that started before it.</p>
+<p>You can still look at the change on 26 March by giving the cut
+yourself. The result then describes the change in growth on that day,
+not the effect of a particular measure:</p>
 <div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">eff_hk</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/intervention_effect.html">intervention_effect</a></span><span class="op">(</span><span class="va">fit_hk</span>, cut <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/as.Date.html" class="external-link">as.Date</a></span><span class="op">(</span><span class="st">"2003-03-26"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">eff_hk</span></span>
@@ -466,24 +493,26 @@ growth had not changed there:</p>
 </div>
 </div>
 <div class="section level2">
-<h2 id="what-the-numbers-mean">What the numbers mean<a class="anchor" aria-label="anchor" href="#what-the-numbers-mean"></a>
+<h2 id="be-careful-with-what-the-numbers-mean">Be careful with what the numbers mean<a class="anchor" aria-label="anchor" href="#be-careful-with-what-the-numbers-mean"></a>
 </h2>
 <ul>
-<li>The breakpoints are found from the counts alone, and a measure is
-linked to a breakpoint only by its timing. That a breakpoint follows a
-measure does not prove that the measure caused it: other things change
-at the same time (people’s own behaviour, testing, the weather).
-Comparing with places without the measure (for example a
+<li>
+<strong>Timing is not proof.</strong> A measure is linked to a
+breakpoint only because it came a few days before it. Other things may
+have changed at the same time (people being more careful on their own,
+testing, the weather). To show that a measure <em>caused</em> a change,
+compare with places that did not take it (for example with a
 difference-in-differences comparison, as the paper does for Utah’s 2020
-mask mandate) is needed for that.</li>
-<li>The epidemic without the measure is a scenario of the model, not a
-forecast: it assumes that nothing but the measure changed at the
-cut.</li>
-<li>Each part is read as the epidemic of an effective population of
-<code>n</code> people. When the counts after the cut approach
-<code>n</code>, the fall after the cut can come from fewer susceptible
-people rather than from the measure; when the counts before the cut are
-few, the runs of the part before the cut may die out.</li>
+mask mandate).</li>
+<li>
+<strong>It is a scenario, not a forecast.</strong> “Without the
+measure” assumes that nothing else changed at the cut.</li>
+<li>
+<strong>The effective population matters.</strong> When the counts
+after the cut come close to <code>n</code>, the model runs out of people
+to infect, and the fall can come from that rather than from the measure.
+When there are only a few cases before the cut, the model’s runs may die
+out, and no result can be given.</li>
 </ul>
 </div>
 <div class="section level2">
