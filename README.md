@@ -143,27 +143,46 @@ workplaces closed. Run on without the change (pink), the model expects about
 
 | Function | What it does |
 |---|---|
-| `calibrate_window()` | one window with `"DeepIMC"`, `"ABC_SMC"`, `"ABC_MCMC"`, `"DE"` or `"NELDERMEAD"`, SEIR or SIR |
-| `calibrate_curve()` | a whole curve, with or without smoothing (`smoothing =`) and splitting (`split =`) |
-| `split_curve()`, `smooth_cases()` | the split (segmented regression) and the smoothers on their own |
-| `recover_curve()` | the epidemic the estimates imply, run again with the agent-based model; `plot()` marks the measures |
-| `find_intervention()` | the breakpoint 0 to 14 days after a known restriction where the growth rate falls |
-| `intervention_effect()` | the part before the cut run on over the part after it: cases expected without the measure and averted |
-| `predict_cases()`, `coverage()`, `interval_score()` | bands of daily cases, and their scores |
+| `calibrate_window()` | calibrates one window with `"DeepIMC"`, `"ABC_SMC"`, `"ABC_MCMC"`, `"DE"` or `"NELDERMEAD"`, for SEIR or SIR |
+| `calibrate_curve()` | calibrates a whole curve, with or without smoothing (`smoothing =`) and splitting (`split =`) |
+| `recover_curve()` | runs the agent-based model again with the estimates; `plot()` marks the measures |
+| `find_intervention()` | finds where the growth rate fell 0 to 14 days after a known restriction |
+| `intervention_effect()` | runs the part before the cut on over the part after it: the cases expected without the measure, and the cases averted |
 | `known_values()` | the known values of a disease, as in the paper |
-| `window_calibrator()`, `window_baselines()`, `compare_methods()` | the calibrators themselves, and comparisons on many windows |
-| `simulate_window_data()`, `train_window_calibrator()`, `tune_window_calibrator()` | train your own DeepIMC networks |
+| `split_curve()` | cuts a curve where its growth rate changes (segmented regression) |
+| `smooth_cases()` | smooths daily counts (7-day average and other smoothers) |
+| `predict_cases()` | the band of daily cases a fit implies |
+| `coverage()` | the share of the counts inside the 95% band |
+| `interval_score()` | the interval score of the band (lower is better) |
+| `compare_methods()` | compares the methods on many windows |
+| `window_calibrator()` | the DeepIMC calibrator itself |
+| `window_baselines()` | the four standard methods as calibrators |
+| `simulate_window_data()` | simulates windows to train new DeepIMC networks |
+| `train_window_calibrator()` | trains new DeepIMC networks |
+| `tune_window_calibrator()` | tunes the settings of the networks |
 
 ## Data
 
-| Dataset | What |
-|---|---|
-| `flu_baltimore_1918`, `sars_hongkong_2003`, `sars_toronto_2003`, `mers_korea_2015`, `ebola_sierraleone_2014`, `ebola_kikwit_1995`, `smallpox_kosovo_1972`, `flu_pennsylvania_2009`, `measles_hagelloch_1861` | daily cases of outbreaks |
-| `covid_admissions_utah`, `admissions_utah`, `covid_utah` | COVID-19 and influenza hospital admissions and COVID-19 cases in Utah |
-| `covid_waves_2020` | daily COVID-19 cases of 27 waves of 2020 with dated restrictions |
-| `covid_us_states` | daily COVID-19 cases in the US states, 2020-23 |
-| `interventions` | the dated measures of these outbreaks |
-| `disease_parameters` | incubation period and serial interval of each disease |
+Load any of these with `data()`, for example `data(sars_hongkong_2003)`.
+
+| Dataset | What | Days |
+|---|---|---|
+| `flu_baltimore_1918` | influenza cases, Baltimore, 1918 | 92 |
+| `sars_hongkong_2003` | SARS cases, Hong Kong, 2003 | 107 |
+| `sars_toronto_2003` | SARS cases, Toronto, 2003 | 110 |
+| `mers_korea_2015` | MERS cases, South Korea, 2015 | 36 |
+| `ebola_sierraleone_2014` | Ebola cases, Sierra Leone, 2014-15 | 483 |
+| `ebola_kikwit_1995` | Ebola cases, Kikwit, 1995 | 192 |
+| `smallpox_kosovo_1972` | smallpox cases, Kosovo, 1972 | 57 |
+| `flu_pennsylvania_2009` | influenza cases in a school, Pennsylvania, 2009 | 32 |
+| `measles_hagelloch_1861` | measles cases, Hagelloch, 1861 | 87 |
+| `covid_admissions_utah` | COVID-19 hospital admissions, Utah, 2020-25 | 1,888 |
+| `admissions_utah` | influenza and COVID-19 admissions, Utah, 2020-24 | 1,500 |
+| `covid_utah` | COVID-19 cases, Utah, 2020-25 | 1,876 |
+| `covid_us_states` | COVID-19 cases, US states, 2020-23 | 1,143 per state |
+| `covid_waves_2020` | 27 COVID-19 waves of 2020 | 46 to 153 per wave |
+| `interventions` | the dated measures of these outbreaks | 117 measures |
+| `disease_parameters` | the incubation period and serial interval of each disease | |
 
 ## Vignettes
 
